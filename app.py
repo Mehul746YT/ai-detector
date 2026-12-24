@@ -12,22 +12,13 @@ Supports:
 import dataclasses
 import os
 import re
-import tempfile
-import uuid
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request, send_from_directory, send_file
+from flask import Flask, jsonify, render_template, request, send_file
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 PUBLIC_DIR = os.path.join(BASE_DIR, "public")
-
-# On serverless (Vercel/AWS), use system temporary directory for any writable scratch
-UPLOADS_DIR = os.path.join(tempfile.gettempdir(), "ai_detector_uploads")
-try:
-    os.makedirs(UPLOADS_DIR, exist_ok=True)
-except Exception:
-    pass
 
 from detector.text_detector import analyze_text
 from detector.image_detector import analyze_image
@@ -89,19 +80,18 @@ def logo_svg():
     return ("", 204)
 
 
-@app.route("/uploads/<filename>")
-def serve_upload(filename):
-    if os.path.exists(os.path.join(UPLOADS_DIR, filename)):
-        return send_from_directory(UPLOADS_DIR, filename)
-    return jsonify({"error": "File not found"}), 404
-
-
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def catch_all(path):
     if path.startswith("analyze/") or path.startswith("verify/"):
         return jsonify({"error": "Method Not Allowed"}), 405
-    return render_template("index.html")
+    server_hf_configured = bool(os.environ.get("HF_TOKEN"))
+    server_se_configured = bool(os.environ.get("SIGHTENGINE_API_USER") and os.environ.get("SIGHTENGINE_API_SECRET"))
+    return render_template(
+        "index.html",
+        server_hf_configured=server_hf_configured,
+        server_se_configured=server_se_configured,
+    )
 
 
 @app.route("/analyze/text", methods=["POST"])
@@ -146,17 +136,8 @@ def analyze_media_route():
     sightengine_user = request.headers.get("X-Sightengine-User") or request.form.get("sightengine_user")
     sightengine_secret = request.headers.get("X-Sightengine-Secret") or request.form.get("sightengine_secret")
 
-    # Save to uploads directory for public URL referencing if needed
+    # Processed purely in memory; user files are never saved to disk or served publicly.
     public_url = None
-    try:
-        saved_name = f"{uuid.uuid4().hex[:12]}{ext}"
-        saved_path = os.path.join(UPLOADS_DIR, saved_name)
-        with open(saved_path, "wb") as out_f:
-            out_f.write(file_bytes)
-        host = request.host_url.rstrip("/")
-        public_url = f"{host}/uploads/{saved_name}"
-    except Exception:
-        pass
 
     if ext in IMAGE_EXTS:
         result = analyze_image(
@@ -169,20 +150,21 @@ def analyze_media_route():
         return jsonify({"media_type": "image", "result": _serialize(result), "public_url": public_url})
 
     elif ext in AUDIO_EXTS:
-        result = analyze_audio(file_bytes, filename)
+        result = analyze_audio(file_bytes, filename, hf_token=hf_token)
         return jsonify({"media_type": "audio", "result": _serialize(result), "public_url": public_url})
 
     elif ext in VIDEO_EXTS:
         result = analyze_video(
             file_bytes,
             filename,
+            hf_token=hf_token,
             sightengine_user=sightengine_user,
             sightengine_secret=sightengine_secret
         )
         return jsonify({"media_type": "video", "result": _serialize(result), "public_url": public_url})
 
     elif ext in DOCUMENT_EXTS:
-        result = analyze_document(file_bytes, filename)
+        result = analyze_document(file_bytes, filename, hf_token=hf_token)
         return jsonify({"media_type": "document", "result": _serialize(result), "public_url": public_url})
 
     elif ext in CODE_EXTS:
@@ -258,8 +240,8 @@ def verify_reverse_route():
                     "snippet": p.get("extract", ""),
                     "thumbnail": p.get("thumbnail", {}).get("source"),
                     "url": p.get("fullurl"),
-                    "source": "Wikipedia Global Knowledge Base",
-                    "badge": "RECORD VERIFIED"
+                    "source": "Wikipedia",
+                    "badge": "WIKIPEDIA"
                 })
     except Exception:
         pass
@@ -277,8 +259,8 @@ def verify_reverse_route():
                     "snippet": f"Archived media ({ii.get('width', 0)}x{ii.get('height', 0)} px)",
                     "thumbnail": ii.get("url"),
                     "url": ii.get("descriptionurl") or ii.get("url"),
-                    "source": "Wikimedia Commons Visual Archive",
-                    "badge": "MEDIA MATCH"
+                    "source": "Wikimedia Commons",
+                    "badge": "COMMONS"
                 })
     except Exception:
         pass
@@ -296,8 +278,8 @@ def verify_reverse_route():
                     "snippet": (d.get("description") or "")[:150],
                     "thumbnail": f"https://archive.org/services/img/{ident}",
                     "url": f"https://archive.org/details/{ident}",
-                    "source": "Internet Archive Global Media",
-                    "badge": "ARCHIVE ENTRY"
+                    "source": "Internet Archive",
+                    "badge": "ARCHIVE.ORG"
                 })
     except Exception:
         pass
