@@ -38,6 +38,8 @@ class DocumentResult:
     metadata_notes: str
     signals: list = field(default_factory=list)
     text_analysis: Optional[TextResult] = None
+    api_used: Optional[str] = None
+    api_note: Optional[str] = None
     error: Optional[str] = None
 
 
@@ -89,7 +91,7 @@ def extract_document_content(doc_bytes: bytes, filename: str) -> tuple[str, int,
             else:
                 for lp in _LEGITIMATE_PRODUCERS:
                     if lp in combined_meta:
-                        meta_notes = f"Verified document publishing environment: '{lp}'"
+                        meta_notes = f"Document metadata lists publisher: '{lp}' (can be edited/exported)"
                         meta_score = 0.15
                         break
                 else:
@@ -170,14 +172,14 @@ def analyze_paragraph_uniformity(text: str) -> dict:
     return {"ai_score": score, "label": label}
 
 
-def analyze_document(doc_bytes: bytes, filename: str) -> DocumentResult:
+def analyze_document(doc_bytes: bytes, filename: str, hf_token: Optional[str] = None) -> DocumentResult:
     text, pages, meta_notes, meta_score = extract_document_content(doc_bytes, filename)
     word_count = len(text.split())
 
     if word_count < 15:
         return DocumentResult(
             final_score=0.5,
-            verdict="Uncertain",
+            verdict="Insufficient Text",
             filename=filename,
             page_count=pages,
             word_count=word_count,
@@ -188,10 +190,10 @@ def analyze_document(doc_bytes: bytes, filename: str) -> DocumentResult:
 
     signals: list[DocumentSignal] = []
 
-    # 1. Document Metadata Forensics
+    # 1. Document Metadata Indicators
     meta_weight = 10.0 if (meta_score > 0.9 or meta_score < 0.2) else 2.0
     signals.append(DocumentSignal(
-        name="Document Container & Producer Forensics",
+        name="Document Container & Producer Metadata",
         ai_score=round(meta_score, 4),
         weight=meta_weight,
         label=meta_notes
@@ -206,9 +208,9 @@ def analyze_document(doc_bytes: bytes, filename: str) -> DocumentResult:
         label=para_res["label"]
     ))
 
-    # 3. Deep Linguistic & Transformer Analysis on Extracted Text
+    # 3. Linguistic & optional Transformer Estimate on Extracted Text (first 4,000 chars)
     sample_text = text[:4000] if len(text) > 4000 else text
-    text_res = analyze_text(sample_text)
+    text_res = analyze_text(sample_text, hf_token=hf_token)
 
     # Inherit the text signals into the document signals breakdown
     for ts in text_res.signals:
@@ -226,9 +228,9 @@ def analyze_document(doc_bytes: bytes, filename: str) -> DocumentResult:
         final_score = max(final_score, 0.92)
 
     verdict = (
-        "AI-Generated Document" if final_score >= 0.60
-        else "Uncertain / Mixed" if final_score >= 0.40
-        else "Likely Authentic Document"
+        "Estimated Likely AI-Generated Document" if final_score >= 0.60
+        else "Inconclusive / Mixed Signals" if final_score >= 0.40
+        else "Estimated Likely Authentic Document"
     )
 
     return DocumentResult(
@@ -240,4 +242,6 @@ def analyze_document(doc_bytes: bytes, filename: str) -> DocumentResult:
         metadata_notes=meta_notes,
         signals=signals,
         text_analysis=text_res,
+        api_used=text_res.api_used,
+        api_note=text_res.api_note,
     )
