@@ -38,6 +38,8 @@ class TextResult:
     verdict: str
     word_count: int
     signals: list = field(default_factory=list)
+    api_used: Optional[str] = None
+    api_note: Optional[str] = None
     perplexity: Optional[float] = None
     error: Optional[str] = None
 
@@ -105,15 +107,16 @@ def query_hf_roberta(text: str, hf_token: Optional[str] = None, model_id: str = 
                     if any(k in lbl for k in ("chatgpt", "ai", "fake", "machine", "synthetic", "label_1")):
                         return {
                             "ai_score": score,
-                            "label": f'Transformer Classifier (Testing - {model_id.split("/")[-1]}): "{item.get("label")}" ({score:.1%})'
+                            "label": f'Transformer Estimate (Testing - {model_id.split("/")[-1]}): "{item.get("label")}" (~{score:.1%})'
                         }
                     elif any(k in lbl for k in ("human", "real", "label_0")):
                         return {
                             "ai_score": 1.0 - score,
-                            "label": f'Transformer Classifier (Testing - {model_id.split("/")[-1]}): "{item.get("label")}" ({score:.1%})'
+                            "label": f'Transformer Estimate (Testing - {model_id.split("/")[-1]}): "{item.get("label")}" (~{score:.1%})'
                         }
+        return {"error": f"Hugging Face text API returned HTTP {resp.status_code}; using local heuristics only."}
     except Exception:
-        pass
+        return {"error": "Hugging Face text API request timed out or failed; using local heuristics only."}
     return None
 
 
@@ -131,13 +134,13 @@ def analyze_personal_voice(text: str) -> dict:
 
     if fp_count >= 3 or fp_rate >= 3.0:
         score = 0.12
-        label = f"Personal 1st-person voice ({fp_count} pronouns: '{fp_matches[0]}', etc.) — natural human authorship"
+        label = f"Personal 1st-person voice ({fp_count} pronouns, e.g. '{fp_matches[0]}') — common in personal writing"
     elif fp_count >= 1:
         score = 0.28
         label = f"1st-person point of view present ({fp_count} personal pronoun)"
     else:
         score = 0.68
-        label = "Impersonal 3rd-person voice (0 personal pronouns) — typical default LLM mode"
+        label = "Impersonal 3rd-person voice (0 personal pronouns) — common in formal prose and LLMs"
 
     return {"ai_score": score, "label": label, "fp_count": fp_count}
 
@@ -145,24 +148,23 @@ def analyze_personal_voice(text: str) -> dict:
 def sentence_burstiness(text: str) -> dict:
     sents = _sentences(text)
     if len(sents) < 3:
-        return {"ai_score": 0.45, "label": "Single/few sentences — neutral cadence"}
+        return {"ai_score": 0.45, "label": "Single/few sentences — neutral cadence estimate"}
 
     lens = np.array([len(s.split()) for s in sents], dtype=float)
     mean = lens.mean()
     cv = float(lens.std() / (mean + 1e-6))
     skew_num = float(np.mean(((lens - mean) / (lens.std() + 1e-6)) ** 3)) if len(lens) >= 5 else 0.0
 
-    # Robotic uniform sentences (AI): CV < 0.25
-    # Natural human sentence burstiness: CV > 0.45 with positive skew
+    # Uniform sentences can appear in both AI text and structured human prose
     if cv < 0.24 and abs(skew_num) < 0.4:
         score = 0.88
-        label = f"Robotic uniform cadence (CV={cv:.2f}, skew={skew_num:.2f}) — textbook AI sentence structure"
+        label = f"Uniform sentence cadence (CV={cv:.2f}, skew={skew_num:.2f}) — pattern often seen in AI text"
     elif cv < 0.38:
         score = 0.52
-        label = f"Moderate sentence cadence (CV={cv:.2f})"
+        label = f"Moderate sentence cadence variation (CV={cv:.2f})"
     else:
         score = 0.15
-        label = f"Dynamic human burstiness (CV={cv:.2f}, skew={skew_num:.2f}) — varied sentence pacing"
+        label = f"Varied sentence pacing (CV={cv:.2f}, skew={skew_num:.2f}) — often associated with human editing"
 
     return {"ai_score": score, "label": label}
 
@@ -182,17 +184,17 @@ def ai_phrase_density(text: str) -> dict:
     if hits >= 4 or rate >= 4.0:
         score = 0.96
         sample = ", ".join(matched_words[:3])
-        label = f"Dense AI cliches ({hits} hallmark markers: {sample}) — heavy AI formula"
+        label = f"Frequent AI-associated phrases ({hits} markers: {sample}; also appears in corporate/academic prose)"
     elif hits >= 2:
         score = 0.82
         sample = ", ".join(matched_words[:2])
-        label = f"Recurring AI vocabulary markers ({hits} detected: {sample})"
+        label = f"Several AI-associated phrasing markers ({hits} matched: {sample})"
     elif hits == 1:
         score = 0.50
-        label = f"1 common buzzword detected ('{matched_words[0]}')"
+        label = f"1 common transition/buzzword matched ('{matched_words[0]}')"
     else:
         score = 0.12
-        label = "Clean vocabulary: 0 hallmark AI template buzzwords found"
+        label = "0 tracked AI-template buzzwords matched"
 
     return {"ai_score": score, "label": label, "hits": hits}
 
@@ -208,13 +210,13 @@ def punctuation_naturalness(text: str) -> dict:
 
     if human_signals >= 3.0:
         score = 0.12
-        label = f"Organic conversational punctuation ({contractions} contractions, {questions} questions, {em_dashes} dashes)"
+        label = f"Conversational punctuation ({contractions} contractions, {questions} questions, {em_dashes} dashes)"
     elif human_signals >= 1.0:
         score = 0.30
-        label = f"Conversational marks present ({contractions} contractions)"
+        label = f"Some conversational marks present ({contractions} contractions)"
     else:
         score = 0.65
-        label = "Formal pristine punctuation (no contractions) — typical LLM academic register"
+        label = "Formal punctuation (no contractions) — common in academic, legal, and LLM writing"
 
     return {"ai_score": score, "label": label, "contractions": contractions}
 
@@ -233,10 +235,10 @@ def analyze_lexical_abstractness(text: str) -> dict:
 
     if ratio > 0.18:
         score = 0.84
-        label = f"High abstract nominalization density ({ratio:.1%}) — characteristic LLM formal density"
+        label = f"High abstract nominalization density ({ratio:.1%}) — seen in formal reports and LLMs"
     elif ratio < 0.08:
         score = 0.18
-        label = f"Grounded concrete vocabulary ({ratio:.1%}) — natural human expression"
+        label = f"Concrete everyday vocabulary ({ratio:.1%})"
     else:
         score = 0.45
         label = f"Balanced lexical distribution ({ratio:.1%})"
@@ -247,7 +249,7 @@ def analyze_lexical_abstractness(text: str) -> dict:
 def analyze_ngram_repetition(text: str) -> dict:
     ws = _words(text)
     if len(ws) < 20:
-        return {"ai_score": 0.45, "label": "Text too short for n-gram analysis"}
+        return {"ai_score": 0.45, "label": "Text too short for n-gram estimate"}
 
     trigrams = [f"{ws[i]} {ws[i+1]} {ws[i+2]}" for i in range(len(ws) - 2)]
     counts = Counter(trigrams)
@@ -256,13 +258,13 @@ def analyze_ngram_repetition(text: str) -> dict:
 
     if repeat_ratio > 0.10:
         score = 0.80
-        label = f"Elevated phrase repetition ({repeat_ratio:.1%}) — generative loop pattern"
+        label = f"Elevated phrase repetition ({repeat_ratio:.1%})"
     elif repeat_ratio > 0.04:
         score = 0.50
         label = f"Moderate phrase reuse ({repeat_ratio:.1%})"
     else:
         score = 0.20
-        label = f"Diverse expression ({repeat_ratio:.1%}) — low phrase repetition"
+        label = f"Diverse phrasing ({repeat_ratio:.1%}) — low repetition"
 
     return {"ai_score": score, "label": label}
 
@@ -273,21 +275,27 @@ def analyze_text(text: str, hf_token: Optional[str] = None) -> TextResult:
 
     if word_count < 10:
         return TextResult(
-            final_score=0.5, verdict="Uncertain",
-            word_count=word_count, error="Please provide at least 10 words for accurate analysis."
+            final_score=0.5, verdict="Insufficient Text",
+            word_count=word_count, error="Please provide at least 10 words for a meaningful estimate."
         )
 
     signals: list[TextSignal] = []
+    api_names = []
+    api_notes = []
 
     # 1. Cloud Transformer Classifier (Testing & Benchmarking only)
     hf_res = query_hf_roberta(text, hf_token)
     if hf_res is not None:
-        signals.append(TextSignal(
-            name="Cloud Transformer Classifier (Testing & Benchmarking)",
-            ai_score=round(hf_res["ai_score"], 4),
-            weight=1.5,
-            label=hf_res["label"]
-        ))
+        if "error" in hf_res:
+            api_notes.append(hf_res["error"])
+        else:
+            signals.append(TextSignal(
+                name="Cloud Transformer Estimate (Testing)",
+                ai_score=round(hf_res["ai_score"], 4),
+                weight=1.5,
+                label=hf_res["label"]
+            ))
+            api_names.append("HuggingFace SuperAnnotate (Test)")
 
     # 2. AI Hallmark Cliches & Transitions
     phrases = ai_phrase_density(text)
@@ -355,9 +363,9 @@ def analyze_text(text: str, hf_token: Optional[str] = None) -> TextResult:
         final_score = min(final_score, 0.22)
 
     verdict = (
-        "AI-Generated" if final_score >= 0.60
-        else "Uncertain / Mixed" if final_score >= 0.38
-        else "Likely Human"
+        "Estimated Likely AI-Generated" if final_score >= 0.60
+        else "Inconclusive / Mixed Signals" if final_score >= 0.38
+        else "Estimated Likely Human-Written"
     )
 
     return TextResult(
@@ -365,4 +373,6 @@ def analyze_text(text: str, hf_token: Optional[str] = None) -> TextResult:
         verdict=verdict,
         word_count=word_count,
         signals=signals,
+        api_used=", ".join(api_names) if api_names else None,
+        api_note=" ".join(api_notes) if api_notes else None,
     )
