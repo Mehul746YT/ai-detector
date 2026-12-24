@@ -38,6 +38,7 @@ class VideoResult:
     filename: str
     signals: list = field(default_factory=list)
     api_used: Optional[str] = None
+    api_note: Optional[str] = None
     error: Optional[str] = None
 
 
@@ -49,7 +50,7 @@ def query_sightengine_video_api(
 ) -> Optional[dict]:
     """
     Queries Sightengine's dedicated synchronous video detection API (check-sync.json).
-    Evaluates generative AI videos (genai) and facial deepfakes.
+    Evaluates generative AI videos (genai).
     Subject to Sightengine video plan availability and quota.
     """
     if not api_user or not api_secret:
@@ -74,10 +75,13 @@ def query_sightengine_video_api(
                 frame_count = len(frames)
                 return {
                     "ai_score": ai_score,
-                    "label": f"Sightengine Video AI Detection: {ai_score:.1%} generative probability across {frame_count} sampled intervals"
+                    "label": f"Sightengine Video GenAI Estimate: ~{ai_score:.1%} across {frame_count} sampled intervals"
                 }
+            err_msg = res_json.get("error", {}).get("message", "API returned non-success status")
+            return {"error": f"Sightengine video API error: {err_msg}"}
+        return {"error": f"Sightengine video API returned HTTP {resp.status_code} (check video plan/length limit); using local heuristics only."}
     except Exception:
-        pass
+        return {"error": "Sightengine video API request timed out or failed; using local heuristics only."}
     return None
 
 
@@ -239,6 +243,7 @@ def analyze_stream_entropy_and_temporal_variance(video_bytes: bytes) -> dict:
 def analyze_video(
     video_bytes: bytes,
     filename: str,
+    hf_token: Optional[str] = None,
     sightengine_user: Optional[str] = None,
     sightengine_secret: Optional[str] = None,
 ) -> VideoResult:
@@ -247,6 +252,7 @@ def analyze_video(
 
     signals: list[VideoSignal] = []
     api_names = []
+    api_notes = []
 
     # 1. Dedicated Sightengine Video Detection API (Subject to availability and credentials)
     effective_se_user = sightengine_user or os.environ.get("SIGHTENGINE_API_USER")
@@ -255,72 +261,77 @@ def analyze_video(
     if effective_se_user and effective_se_secret:
         se_vid = query_sightengine_video_api(video_bytes, effective_se_user, effective_se_secret, filename)
         if se_vid is not None:
-            signals.append(VideoSignal(
-                name="Sightengine Dedicated Video GenAI Engine",
-                ai_score=round(se_vid["ai_score"], 4),
-                weight=25.0,
-                label=se_vid["label"]
-            ))
-            api_names.append("Sightengine Video API")
+            if "error" in se_vid:
+                api_notes.append(se_vid["error"])
+            else:
+                signals.append(VideoSignal(
+                    name="Sightengine Video GenAI Estimate",
+                    ai_score=round(se_vid["ai_score"], 4),
+                    weight=25.0,
+                    label=se_vid["label"]
+                ))
+                api_names.append("Sightengine Video API")
 
-    # 2. MP4 Box Structure & Container Forensics
+    # 2. MP4 Box Structure & Container Metadata
     box_info = parse_mp4_boxes(video_bytes)
     if box_info["ai_tag"]:
         signals.append(VideoSignal(
-            name="Generative Engine Metadata Tag",
+            name="Container Metadata Tag",
             ai_score=0.99,
             weight=10.0,
-            label=f"Verified generative video engine tag: '{box_info['ai_tag']}'"
+            label=f"Container metadata references AI video tool: '{box_info['ai_tag']}'"
         ))
     elif box_info["camera_tag"]:
         signals.append(VideoSignal(
-            name="Camera / Studio Hardware Tag",
+            name="Container Encoder Metadata",
             ai_score=0.08,
             weight=8.0,
-            label=f"Verified camera hardware encoder: '{box_info['camera_tag']}'"
+            label=f"Container metadata references hardware/studio encoder: '{box_info['camera_tag']}' (can be edited)"
         ))
     else:
         brand_desc = f" (brand: {box_info['major_brand']})" if box_info["major_brand"] else ""
         signals.append(VideoSignal(
-            name="Video Container Header Forensics",
+            name="Video Container Metadata",
             ai_score=0.50,
             weight=1.5,
-            label=f"Standard digital video stream container{brand_desc}"
+            label=f"Standard video container{brand_desc} (no generator or camera brand tag found)"
         ))
 
-    # 2. Audio Track Presence (Strong indicator: Sora, Kling, Runway Gen-2, Pika export silent videos)
+    # 3. Audio Track Presence (note: muted real clips also lack audio)
     if not box_info["has_audio"]:
         signals.append(VideoSignal(
-            name="Audio Track Presence & Alignment",
-            ai_score=0.78,
-            weight=3.0,
-            label="Muted / no audio stream found (characteristic of text-to-video AI pipelines)"
+            name="Audio Track Presence",
+            ai_score=0.68,
+            weight=2.0,
+            label="No audio stream marker found (common in text-to-video exports, also happens in muted clips)"
         ))
     else:
         signals.append(VideoSignal(
-            name="Audio Track Presence & Alignment",
-            ai_score=0.25,
+            name="Audio Track Presence",
+            ai_score=0.30,
             weight=2.0,
-            label="Multiplexed audio track verified (acoustically bound stream)"
+            label="Audio stream marker present in container"
         ))
 
-    # 3. Multi-Frame Optical Examination
+    # 4. Multi-Frame Optical Examination
     frames = extract_candidate_frames(video_bytes, max_frames=3)
     if frames:
         frame_scores = []
         frame_labels = []
         for i, f_bytes in enumerate(frames):
-            img_res = analyze_image(f_bytes, f"frame_{i+1}.jpg")
+            img_res = analyze_image(f_bytes, f"frame_{i+1}.jpg", hf_token=hf_token)
             frame_scores.append(img_res.final_score)
-            frame_labels.append(f"F{i+1}: {img_res.final_score:.1%}")
+            frame_labels.append(f"F{i+1}: ~{img_res.final_score:.1%}")
+            if img_res.api_used and img_res.api_used not in api_names:
+                api_names.append(img_res.api_used)
 
         avg_frame_score = float(np.mean(frame_scores))
         summary_labels = ", ".join(frame_labels)
         signals.append(VideoSignal(
-            name="Multi-Keyframe Optical Forensics",
+            name="Extracted Keyframe Estimate",
             ai_score=round(avg_frame_score, 4),
             weight=4.5,
-            label=f"Sampled {len(frames)} frames [{summary_labels}]"
+            label=f"Sampled {len(frames)} embedded frames [{summary_labels}]"
         ))
     else:
         # Fallback keyframe marker check
@@ -331,56 +342,59 @@ def analyze_video(
                 img = Image.open(io.BytesIO(sample_frame))
                 buf = io.BytesIO()
                 img.save(buf, format="JPEG")
-                img_res = analyze_image(buf.getvalue(), "keyframe.jpg")
+                img_res = analyze_image(buf.getvalue(), "keyframe.jpg", hf_token=hf_token)
+                if img_res.api_used and img_res.api_used not in api_names:
+                    api_names.append(img_res.api_used)
                 signals.append(VideoSignal(
-                    name="Keyframe Spatial & Optical Consistency",
+                    name="Keyframe Visual Estimate",
                     ai_score=round(img_res.final_score, 4),
                     weight=4.0,
-                    label=f"Keyframe visual analysis: {img_res.verdict} ({img_res.final_score:.1%})"
+                    label=f"Embedded keyframe estimate: {img_res.verdict} (~{img_res.final_score:.1%})"
                 ))
             except Exception:
                 signals.append(VideoSignal(
-                    name="Keyframe Spatial & Optical Consistency",
+                    name="Keyframe Visual Estimate",
                     ai_score=0.50,
                     weight=2.0,
-                    label="H.264/HEVC stream — frame parsed at macroblock level"
+                    label="Encoded video stream — no standalone JPEG keyframe extracted"
                 ))
         else:
             signals.append(VideoSignal(
-                name="Keyframe Spatial & Optical Consistency",
+                name="Keyframe Visual Estimate",
                 ai_score=0.50,
                 weight=2.0,
-                label="Direct bitstream transport (no standalone raster keyframe parsed)"
+                label="Encoded video stream (no standalone JPEG keyframe extracted)"
             ))
 
-    # 4. Temporal Stream Entropy & Variance
+    # 5. Temporal Stream Entropy & Variance
     temporal_ent = analyze_stream_entropy_and_temporal_variance(video_bytes)
     signals.append(VideoSignal(
-        name="Temporal Frame Entropy & Flow",
+        name="Stream Byte Entropy Variance (Heuristic)",
         ai_score=round(temporal_ent["ai_score"], 4),
-        weight=2.5,
+        weight=2.0,
         label=temporal_ent["label"]
     ))
 
-    # 5. File payload & bitrate scale
+    # 6. File payload & bitrate scale
     filesize_kb = len(video_bytes) / 1024.0
     signals.append(VideoSignal(
-        name="Stream Bitrate & Density Profile",
-        ai_score=0.58 if filesize_kb < 1500 else 0.42,
-        weight=1.5,
-        label=f"Payload size: {filesize_kb:.1f} KB evaluated"
+        name="Payload Size Heuristic",
+        ai_score=0.55 if filesize_kb < 1500 else 0.45,
+        weight=1.0,
+        label=f"Payload size: {filesize_kb:.1f} KB (short compressed clips can match either source)"
     ))
 
     total_w = sum(s.weight for s in signals)
     final_score = sum(s.ai_score * s.weight for s in signals) / total_w if total_w > 0 else 0.5
 
     verdict = (
-        "AI-Generated Video" if final_score >= 0.62
-        else "Uncertain / Mixed" if final_score >= 0.38
-        else "Likely Authentic Video"
+        "Estimated Likely AI-Generated Video" if final_score >= 0.62
+        else "Inconclusive / Mixed Signals" if final_score >= 0.38
+        else "Estimated Likely Authentic Video"
     )
 
     api_used_summary = ", ".join(api_names) if api_names else None
+    api_note_summary = " ".join(api_notes) if api_notes else None
 
     return VideoResult(
         final_score=round(final_score, 4),
@@ -388,4 +402,5 @@ def analyze_video(
         filename=filename,
         signals=signals,
         api_used=api_used_summary,
+        api_note=api_note_summary,
     )
