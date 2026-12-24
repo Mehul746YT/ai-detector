@@ -11,6 +11,7 @@ Analyzes:
 
 import io
 import math
+import os
 import struct
 import wave
 from dataclasses import dataclass, field
@@ -34,6 +35,8 @@ class AudioResult:
     verdict: str
     filename: str
     signals: list = field(default_factory=list)
+    api_used: Optional[str] = None
+    api_note: Optional[str] = None
     error: Optional[str] = None
 
 
@@ -44,15 +47,19 @@ _AI_AUDIO_KEYWORDS = [
 ]
 
 
-def query_hf_audio_api(audio_bytes: bytes) -> Optional[dict]:
+def query_hf_audio_api(audio_bytes: bytes, hf_token: Optional[str] = None) -> Optional[dict]:
     """
-    Queries Hugging Face Serverless Audio Classification API.
-    Model: mo-thecreator/Deepfake-audio-detection (Wav2Vec2 fine-tuned)
+    Queries Hugging Face Serverless Router Audio Classification API (Testing).
+    Model: mo-thecreator/Deepfake-audio-detection (requires HF_TOKEN).
     """
+    effective_token = hf_token or os.environ.get("HF_TOKEN")
+    if not effective_token:
+        return None
     try:
-        url = "https://api-inference.huggingface.co/models/mo-thecreator/Deepfake-audio-detection"
+        url = "https://router.huggingface.co/hf-inference/models/mo-thecreator/Deepfake-audio-detection"
+        headers = {"Authorization": f"Bearer {effective_token.strip()}"}
         sample_payload = audio_bytes[:1500000]  # HF serverless payload limit (~1.5MB)
-        resp = requests.post(url, data=sample_payload, timeout=8)
+        resp = requests.post(url, headers=headers, data=sample_payload, timeout=8)
         if resp.status_code == 200:
             data = resp.json()
             if isinstance(data, list) and len(data) > 0:
@@ -63,20 +70,21 @@ def query_hf_audio_api(audio_bytes: bytes) -> Optional[dict]:
                     if any(k in lbl for k in ("fake", "synthetic", "deepfake", "ai", "spoof")):
                         return {
                             "ai_score": score,
-                            "label": f'Acoustic Transformer: "{item.get("label")}" ({score:.1%})'
+                            "label": f'Acoustic Model Estimate (Testing): "{item.get("label")}" (~{score:.1%})'
                         }
                     elif any(k in lbl for k in ("real", "bonafide", "human", "authentic")):
                         return {
                             "ai_score": 1.0 - score,
-                            "label": f'Acoustic Transformer: "{item.get("label")}" ({score:.1%})'
+                            "label": f'Acoustic Model Estimate (Testing): "{item.get("label")}" (~{score:.1%})'
                         }
                 first = items[0]
                 return {
                     "ai_score": float(first.get("score", 0.5)),
-                    "label": f'Acoustic model top: {first.get("label")}'
+                    "label": f'Acoustic model (Testing): {first.get("label")}'
                 }
+        return {"error": f"Hugging Face audio API returned HTTP {resp.status_code}; using local DSP heuristics only."}
     except Exception:
-        pass
+        return {"error": "Hugging Face audio API request timed out or failed; using local DSP heuristics only."}
     return None
 
 
@@ -87,7 +95,7 @@ def check_audio_metadata(audio_bytes: bytes) -> dict:
             kw_name = kw.decode('ascii', errors='ignore')
             return {
                 "ai_score": 0.99,
-                "label": f"Embedded signature of AI audio synthesis engine: '{kw_name}'"
+                "label": f"Embedded metadata tag references audio tool: '{kw_name}'"
             }
     
     # Check for DAW / hardware recorder signatures (Zoom, Tascam, Logic, ProTools, Ableton)
@@ -96,12 +104,12 @@ def check_audio_metadata(audio_bytes: bytes) -> dict:
         if daw in header:
             return {
                 "ai_score": 0.10,
-                "label": f"Hardware recorder / studio DAW signature: '{daw.decode('ascii')}'"
+                "label": f"Audio recorder / DAW metadata tag present: '{daw.decode('ascii')}' (note: tags can be edited)"
             }
 
     return {
         "ai_score": 0.48,
-        "label": "Standard audio stream container (no direct synthesis tags)"
+        "label": "Standard audio stream container (no synthesis or recorder tags)"
     }
 
 
@@ -304,27 +312,33 @@ def analyze_noise_floor_silence_gate(samples: np.ndarray) -> dict:
     return {"ai_score": score, "label": label}
 
 
-def analyze_audio(audio_bytes: bytes, filename: str) -> AudioResult:
+def analyze_audio(audio_bytes: bytes, filename: str, hf_token: Optional[str] = None) -> AudioResult:
     if len(audio_bytes) < 500:
         return AudioResult(0.5, "Error", filename, error="Audio file is empty or corrupted.")
 
     signals: list[AudioSignal] = []
+    api_names = []
+    api_notes = []
 
-    # 1. Cloud Transformer API (mo-thecreator/Deepfake-audio-detection)
-    hf_res = query_hf_audio_api(audio_bytes)
+    # 1. Cloud Transformer API (mo-thecreator/Deepfake-audio-detection, Testing only when token configured)
+    hf_res = query_hf_audio_api(audio_bytes, hf_token=hf_token)
     if hf_res is not None:
-        signals.append(AudioSignal(
-            name="Cloud Acoustic Deepfake Classifier",
-            ai_score=round(hf_res["ai_score"], 4),
-            weight=4.0,
-            label=hf_res["label"]
-        ))
+        if "error" in hf_res:
+            api_notes.append(hf_res["error"])
+        else:
+            signals.append(AudioSignal(
+                name="Cloud Acoustic Classifier (Testing)",
+                ai_score=round(hf_res["ai_score"], 4),
+                weight=2.5,
+                label=hf_res["label"]
+            ))
+            api_names.append("HuggingFace Deepfake-Audio (Test)")
 
     # 2. Metadata Analysis
     meta = check_audio_metadata(audio_bytes)
     meta_weight = 10.0 if meta["ai_score"] > 0.9 else 2.0
     signals.append(AudioSignal(
-        name="Audio Container & Stream Forensics",
+        name="Audio Container Metadata",
         ai_score=round(meta["ai_score"], 4),
         weight=meta_weight,
         label=meta["label"]
@@ -338,7 +352,7 @@ def analyze_audio(audio_bytes: bytes, filename: str) -> AudioResult:
         # Ultrasonic / Vocoder Nyquist Cutoff
         cutoff = analyze_spectral_cutoff(samples, sr)
         signals.append(AudioSignal(
-            name="Vocoder Nyquist Spectral Cutoff",
+            name="Spectral Frequency Cutoff (DSP Estimate)",
             ai_score=round(cutoff["ai_score"], 4),
             weight=3.0,
             label=cutoff["label"]
@@ -347,7 +361,7 @@ def analyze_audio(audio_bytes: bytes, filename: str) -> AudioResult:
         # Transient Flux Dynamics
         flux = analyze_spectral_flux_dynamics(samples, sr)
         signals.append(AudioSignal(
-            name="Spectral Flux & Transient Dynamics",
+            name="Spectral Flux & Transients (DSP Estimate)",
             ai_score=round(flux["ai_score"], 4),
             weight=2.5,
             label=flux["label"]
@@ -356,7 +370,7 @@ def analyze_audio(audio_bytes: bytes, filename: str) -> AudioResult:
         # Pitch Jitter
         jitter = analyze_spectral_jitter(samples, sr)
         signals.append(AudioSignal(
-            name="Vocal Pitch & Jitter Organic Variance",
+            name="Zero-Crossing Variance (DSP Estimate)",
             ai_score=round(jitter["ai_score"], 4),
             weight=2.5,
             label=jitter["label"]
@@ -365,7 +379,7 @@ def analyze_audio(audio_bytes: bytes, filename: str) -> AudioResult:
         # Silence Gating
         gate = analyze_noise_floor_silence_gate(samples)
         signals.append(AudioSignal(
-            name="Acoustic Ambient Noise Floor",
+            name="Low-Energy Silence Ratio (DSP Estimate)",
             ai_score=round(gate["ai_score"], 4),
             weight=2.0,
             label=gate["label"]
@@ -375,16 +389,16 @@ def analyze_audio(audio_bytes: bytes, filename: str) -> AudioResult:
             name="Acoustic Waveform Analysis",
             ai_score=0.5,
             weight=1.0,
-            label="Compressed audio stream parsed at container level"
+            label="Compressed audio stream parsed at container level (DSP heuristics unavailable)"
         ))
 
     total_w = sum(s.weight for s in signals)
     final_score = sum(s.ai_score * s.weight for s in signals) / total_w if total_w > 0 else 0.5
 
     verdict = (
-        "AI-Generated Audio" if final_score >= 0.62
-        else "Uncertain / Mixed" if final_score >= 0.38
-        else "Likely Authentic Audio"
+        "Estimated Likely AI-Generated Audio" if final_score >= 0.62
+        else "Inconclusive / Mixed Signals" if final_score >= 0.38
+        else "Estimated Likely Authentic Audio"
     )
 
     return AudioResult(
@@ -392,4 +406,6 @@ def analyze_audio(audio_bytes: bytes, filename: str) -> AudioResult:
         verdict=verdict,
         filename=filename,
         signals=signals,
+        api_used=", ".join(api_names) if api_names else None,
+        api_note=" ".join(api_notes) if api_notes else None,
     )
