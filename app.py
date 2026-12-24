@@ -73,6 +73,22 @@ def favicon_png():
     return ("", 204)
 
 
+@app.route("/favicon.svg")
+def favicon_svg():
+    svg_path = os.path.join(PUBLIC_DIR, "favicon.svg")
+    if os.path.exists(svg_path):
+        return send_file(svg_path, mimetype="image/svg+xml")
+    return ("", 204)
+
+
+@app.route("/logo.svg")
+def logo_svg():
+    svg_path = os.path.join(PUBLIC_DIR, "logo.svg")
+    if os.path.exists(svg_path):
+        return send_file(svg_path, mimetype="image/svg+xml")
+    return ("", 204)
+
+
 @app.route("/uploads/<filename>")
 def serve_upload(filename):
     if os.path.exists(os.path.join(UPLOADS_DIR, filename)):
