@@ -34,6 +34,7 @@ class ImageResult:
     filename: str
     signals: list = field(default_factory=list)
     api_used: Optional[str] = None
+    api_note: Optional[str] = None
     error: Optional[str] = None
 
 
@@ -87,10 +88,13 @@ def query_sightengine_api(image_bytes: bytes, api_user: str, api_secret: str) ->
                 ai_score = float(type_info.get("ai_generated", 0.5))
                 return {
                     "ai_score": ai_score,
-                    "label": f'Sightengine AI Vision Engine: {ai_score:.1%} probability of AI generation'
+                    "label": f'Sightengine GenAI Model Estimate: ~{ai_score:.1%} estimated AI likelihood'
                 }
+            err_msg = res_json.get("error", {}).get("message", "API returned non-success status")
+            return {"error": f"Sightengine image API error: {err_msg}"}
+        return {"error": f"Sightengine image API returned HTTP {resp.status_code}; using remaining signals only."}
     except Exception:
-        pass
+        return {"error": "Sightengine image API request timed out or failed; using remaining signals only."}
     return None
 
 
@@ -116,32 +120,33 @@ def query_hf_vit_model(image_bytes: bytes, hf_token: str, model_id: str = "Organ
                     if any(k in lbl for k in ("artificial", "ai", "fake", "generated", "synthetic")):
                         return {
                             "ai_score": score,
-                            "label": f'Neural Vision Transformer ({model_id.split("/")[-1]}): "{item.get("label")}" ({score:.1%})'
+                            "label": f'Vision Model Estimate ({model_id.split("/")[-1]}): "{item.get("label")}" (~{score:.1%})'
                         }
                     elif any(k in lbl for k in ("human", "real", "natural", "photo")):
                         return {
                             "ai_score": 1.0 - score,
-                            "label": f'Neural Vision Transformer ({model_id.split("/")[-1]}): "{item.get("label")}" ({score:.1%})'
+                            "label": f'Vision Model Estimate ({model_id.split("/")[-1]}): "{item.get("label")}" (~{score:.1%})'
                         }
                 first = items[0]
                 return {
                     "ai_score": float(first.get("score", 0.5)),
                     "label": f'Vision Model ({model_id.split("/")[-1]}): {first.get("label")}'
                 }
+        return {"error": f"Hugging Face vision API returned HTTP {resp.status_code}; skipped test classifier."}
     except Exception:
-        pass
+        return {"error": "Hugging Face vision API request timed out or failed; skipped test classifier."}
     return None
 
 
 def analyze_c2pa_and_metadata(img: Image.Image, raw_bytes: bytes, filename: str) -> dict:
     """
     Analyzes C2PA manifests, DALL-E watermarks, Stable Diffusion PNG chunks,
-    and verified optical camera hardware tags in EXIF.
+    and camera hardware tags in EXIF. Note: metadata can be stripped or edited.
     """
     result = {
         "ai_score": 0.50,
         "weight": 1.5,
-        "label": "Standard digital image profile (no embedded generator signatures)",
+        "label": "No generator or camera EXIF tags found (common when platforms strip metadata)",
         "is_hardware": False,
         "is_ai": False
     }
@@ -154,7 +159,7 @@ def analyze_c2pa_and_metadata(img: Image.Image, raw_bytes: bytes, filename: str)
             return {
                 "ai_score": 0.99,
                 "weight": 20.0,
-                "label": "Verified C2PA Content Credential identifies AI generation (DALL-E / Adobe)",
+                "label": "Embedded C2PA tag references AI generation (DALL-E / Adobe)",
                 "is_hardware": False,
                 "is_ai": True
             }
@@ -168,7 +173,7 @@ def analyze_c2pa_and_metadata(img: Image.Image, raw_bytes: bytes, filename: str)
         return {
             "ai_score": 0.99,
             "weight": 20.0,
-            "label": "Verified generative AI synthesis parameters embedded in metadata",
+            "label": "Embedded PNG generation parameters detected in metadata",
             "is_hardware": False,
             "is_ai": True
         }
@@ -193,17 +198,17 @@ def analyze_c2pa_and_metadata(img: Image.Image, raw_bytes: bytes, filename: str)
             return {
                 "ai_score": 0.99,
                 "weight": 20.0,
-                "label": f"AI generator engine tag in EXIF: '{software}'",
+                "label": f"AI software tag found in EXIF: '{software}'",
                 "is_hardware": False,
                 "is_ai": True
             }
 
         if any(p in make_lc for p in _CAMERA_PATTERNS):
-            gps_note = " + GPS tagged" if gps_info else ""
+            gps_note = " + GPS tag" if gps_info else ""
             return {
                 "ai_score": 0.02,
                 "weight": 18.0,
-                "label": f"Verified physical camera hardware: {make} {model_tag}{gps_note}".strip(),
+                "label": f"Camera EXIF tag present: {make} {model_tag}{gps_note} (note: EXIF can be edited)".strip(),
                 "is_hardware": True,
                 "is_ai": False
             }
@@ -212,7 +217,7 @@ def analyze_c2pa_and_metadata(img: Image.Image, raw_bytes: bytes, filename: str)
             return {
                 "ai_score": 0.25,
                 "weight": 3.0,
-                "label": f"Digital photo editing tool record: {software}",
+                "label": f"Photo editing software tag in EXIF: {software}",
                 "is_hardware": False,
                 "is_ai": False
             }
@@ -220,7 +225,7 @@ def analyze_c2pa_and_metadata(img: Image.Image, raw_bytes: bytes, filename: str)
         return {
             "ai_score": 0.30,
             "weight": 2.5,
-            "label": "Standard digital camera EXIF record (non-AI hardware profile)",
+            "label": "Non-AI EXIF metadata present",
             "is_hardware": False,
             "is_ai": False
         }
@@ -229,16 +234,16 @@ def analyze_c2pa_and_metadata(img: Image.Image, raw_bytes: bytes, filename: str)
 
 
 def analyze_canvas_preset_fingerprint(img: Image.Image) -> dict:
-    """Detects exact model canvas output presets."""
+    """Detects dimensions matching common AI generator output presets (also common in cropped/resized images)."""
     w, h = img.size
     if (w, h) in _AI_EXACT_CANVAS or (h, w) in _AI_EXACT_CANVAS:
         return {
-            "ai_score": 0.82,
-            "label": f"Canvas size ({w}x{h}) matches known AI generator preset (DALL-E / Midjourney / SDXL)"
+            "ai_score": 0.72,
+            "label": f"Dimensions ({w}x{h}) match common AI output preset (also common in social/cropped images)"
         }
     return {
         "ai_score": 0.45,
-        "label": f"Standard image resolution ({w}x{h})"
+        "label": f"Image dimensions ({w}x{h})"
     }
 
 
@@ -257,40 +262,47 @@ def analyze_image(
 
     signals: list[ImageSignal] = []
     api_names = []
+    api_notes = []
 
     # Get API keys from parameters or environment
     effective_hf_token = hf_token or os.environ.get("HF_TOKEN")
     effective_se_user = sightengine_user or os.environ.get("SIGHTENGINE_API_USER")
     effective_se_secret = sightengine_secret or os.environ.get("SIGHTENGINE_API_SECRET")
 
-    # 1. Sightengine Generative AI API (Industry Gold Standard)
+    # 1. Sightengine Generative AI API (Primary)
     if effective_se_user and effective_se_secret:
         se_res = query_sightengine_api(image_bytes, effective_se_user, effective_se_secret)
         if se_res is not None:
-            signals.append(ImageSignal(
-                name="Sightengine Deep AI Vision Engine",
-                ai_score=round(se_res["ai_score"], 4),
-                weight=25.0,
-                label=se_res["label"]
-            ))
-            api_names.append("Sightengine")
+            if "error" in se_res:
+                api_notes.append(se_res["error"])
+            else:
+                signals.append(ImageSignal(
+                    name="Sightengine GenAI Vision Estimate",
+                    ai_score=round(se_res["ai_score"], 4),
+                    weight=25.0,
+                    label=se_res["label"]
+                ))
+                api_names.append("Sightengine")
 
     # 2. Hugging Face Testing Classifier: Organika SDXL Specialist
     if effective_hf_token:
         sdxl_res = query_hf_vit_model(image_bytes, effective_hf_token, "Organika/sdxl-detector")
         if sdxl_res is not None:
-            signals.append(ImageSignal(
-                name="SDXL Diffusion Classifier (Testing)",
-                ai_score=round(sdxl_res["ai_score"], 4),
-                weight=12.0,
-                label=sdxl_res["label"]
-            ))
-            api_names.append("HuggingFace-SDXL (Test)")
+            if "error" in sdxl_res:
+                api_notes.append(sdxl_res["error"])
+            else:
+                signals.append(ImageSignal(
+                    name="SDXL Diffusion Classifier (Testing)",
+                    ai_score=round(sdxl_res["ai_score"], 4),
+                    weight=12.0,
+                    label=sdxl_res["label"]
+                ))
+                api_names.append("HuggingFace-SDXL (Test)")
 
-    # 3. Ground Truth Metadata & Hardware Forensics
+    # 3. Metadata & Hardware Indicators
     meta = analyze_c2pa_and_metadata(img, image_bytes, filename)
     signals.append(ImageSignal(
-        name="Metadata & Hardware Provenance",
+        name="Metadata & EXIF Indicators",
         ai_score=round(meta["ai_score"], 4),
         weight=meta["weight"],
         label=meta["label"]
@@ -299,7 +311,7 @@ def analyze_image(
     # 4. Canvas Geometry Preset
     canvas = analyze_canvas_preset_fingerprint(img)
     signals.append(ImageSignal(
-        name="Canvas Geometry Preset Fingerprint",
+        name="Image Dimensions Check",
         ai_score=round(canvas["ai_score"], 4),
         weight=1.5,
         label=canvas["label"]
@@ -309,19 +321,20 @@ def analyze_image(
     total_w = sum(s.weight for s in signals)
     final_score = sum(s.ai_score * s.weight for s in signals) / total_w if total_w > 0 else 0.5
 
-    # Direct ground-truth anchors:
+    # Metadata anchors when no external model contradicted
     if meta.get("is_hardware") and not api_names:
-        final_score = min(final_score, 0.05)
+        final_score = min(final_score, 0.08)
     elif meta.get("is_ai"):
-        final_score = max(final_score, 0.98)
+        final_score = max(final_score, 0.95)
 
     verdict = (
-        "AI-Generated" if final_score >= 0.60
-        else "Uncertain / Mixed" if final_score >= 0.40
-        else "Likely Real Photo"
+        "Estimated Likely AI-Generated" if final_score >= 0.60
+        else "Inconclusive / Mixed Signals" if final_score >= 0.40
+        else "Estimated Likely Camera Photo"
     )
 
     api_used_summary = ", ".join(api_names) if api_names else None
+    api_note_summary = " ".join(api_notes) if api_notes else None
 
     return ImageResult(
         final_score=round(final_score, 4),
@@ -329,4 +342,5 @@ def analyze_image(
         filename=filename,
         signals=signals,
         api_used=api_used_summary,
+        api_note=api_note_summary,
     )
