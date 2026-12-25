@@ -18,6 +18,9 @@ from typing import Optional
 import requests
 from PIL import Image, ExifTags
 
+from detector.v2.adapters.sightengine import SightengineImageAdapter
+from detector.v2.adapters.hf_media import HFOrganikaSDXLAdapter
+
 
 @dataclass
 class ImageSignal:
@@ -63,79 +66,34 @@ _AI_EXACT_CANVAS = {
 
 def query_sightengine_api(image_bytes: bytes, api_user: str, api_secret: str) -> Optional[dict]:
     """
-    Queries Sightengine's state-of-the-art Generative AI detection model (genai).
-    Returns real probability of image being AI-generated.
+    Queries Sightengine's Generative AI detection model (genai) via V2 resilient adapter
+    (shared timeouts, retries, normalization, and circuit breaker registry).
     """
-    if not api_user or not api_secret:
+    res = SightengineImageAdapter().analyze(image_bytes, api_user=api_user, api_secret=api_secret)
+    if res.status == "unavailable":
         return None
-    try:
-        params = {
-            "models": "genai",
-            "api_user": api_user.strip(),
-            "api_secret": api_secret.strip(),
+    if res.status == "success" and res.score is not None:
+        return {
+            "ai_score": res.score,
+            "label": f"Sightengine GenAI Model Estimate: ~{res.score:.1%} estimated AI likelihood (latency {res.latency_ms}ms)",
         }
-        files = {"media": ("image.jpg", image_bytes, "image/jpeg")}
-        resp = requests.post(
-            "https://api.sightengine.com/1.0/check.json",
-            files=files,
-            data=params,
-            timeout=10,
-        )
-        if resp.status_code == 200:
-            res_json = resp.json()
-            if res_json.get("status") == "success":
-                type_info = res_json.get("type", {})
-                ai_score = float(type_info.get("ai_generated", 0.5))
-                return {
-                    "ai_score": ai_score,
-                    "label": f'Sightengine GenAI Model Estimate: ~{ai_score:.1%} estimated AI likelihood'
-                }
-            err_msg = res_json.get("error", {}).get("message", "API returned non-success status")
-            return {"error": f"Sightengine image API error: {err_msg}"}
-        return {"error": f"Sightengine image API returned HTTP {resp.status_code}; using remaining signals only."}
-    except Exception:
-        return {"error": "Sightengine image API request timed out or failed; using remaining signals only."}
-    return None
+    return {"error": f"Sightengine image API {res.status}: {res.error or 'request failed'}; using remaining signals only."}
 
 
 def query_hf_vit_model(image_bytes: bytes, hf_token: str, model_id: str = "Organika/sdxl-detector") -> Optional[dict]:
     """
-    Queries Hugging Face serverless vision transformer model.
-    Organika/sdxl-detector is maintained for testing and experimental latent diffusion validation.
-    Requires Hugging Face User Access Token.
+    Queries Hugging Face SDXL Vision classifier via V2 resilient adapter
+    (shared timeouts, retries, normalization, and circuit breaker registry).
     """
-    if not hf_token:
+    res = HFOrganikaSDXLAdapter().analyze(image_bytes, hf_token=hf_token)
+    if res.status == "unavailable":
         return None
-    try:
-        url = f"https://router.huggingface.co/hf-inference/models/{model_id}"
-        headers = {"Authorization": f"Bearer {hf_token.strip()}"}
-        resp = requests.post(url, headers=headers, data=image_bytes[:1500000], timeout=10)
-        if resp.status_code == 200:
-            data = resp.json()
-            if isinstance(data, list) and len(data) > 0:
-                items = data[0] if isinstance(data[0], list) else data
-                for item in items:
-                    lbl = str(item.get("label", "")).lower()
-                    score = float(item.get("score", 0.5))
-                    if any(k in lbl for k in ("artificial", "ai", "fake", "generated", "synthetic")):
-                        return {
-                            "ai_score": score,
-                            "label": f'Vision Model Estimate ({model_id.split("/")[-1]}): "{item.get("label")}" (~{score:.1%})'
-                        }
-                    elif any(k in lbl for k in ("human", "real", "natural", "photo")):
-                        return {
-                            "ai_score": 1.0 - score,
-                            "label": f'Vision Model Estimate ({model_id.split("/")[-1]}): "{item.get("label")}" (~{score:.1%})'
-                        }
-                first = items[0]
-                return {
-                    "ai_score": float(first.get("score", 0.5)),
-                    "label": f'Vision Model ({model_id.split("/")[-1]}): {first.get("label")}'
-                }
-        return {"error": f"Hugging Face vision API returned HTTP {resp.status_code}; skipped test classifier."}
-    except Exception:
-        return {"error": "Hugging Face vision API request timed out or failed; skipped test classifier."}
-    return None
+    if res.status == "success" and res.score is not None:
+        return {
+            "ai_score": res.score,
+            "label": f'Vision Model Estimate ({model_id.split("/")[-1]}): "{res.raw_label or "score"}" (~{res.score:.1%}, latency {res.latency_ms}ms)',
+        }
+    return {"error": f"Hugging Face vision API {res.status}: {res.error or 'request failed'}; skipped test classifier."}
 
 
 def analyze_c2pa_and_metadata(img: Image.Image, raw_bytes: bytes, filename: str) -> dict:

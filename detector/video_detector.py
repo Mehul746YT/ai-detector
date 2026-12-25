@@ -21,6 +21,7 @@ import requests
 from PIL import Image
 
 from detector.image_detector import analyze_image, ImageResult
+from detector.v2.adapters.sightengine import SightengineVideoAdapter
 
 
 @dataclass
@@ -49,40 +50,21 @@ def query_sightengine_video_api(
     filename: str = "video.mp4"
 ) -> Optional[dict]:
     """
-    Queries Sightengine's dedicated synchronous video detection API (check-sync.json).
-    Evaluates generative AI videos (genai).
-    Subject to Sightengine video plan availability and quota.
+    Queries Sightengine's dedicated synchronous video detection API (check-sync.json)
+    via V2 resilient adapter with shared circuit breakers and normalization.
     """
-    if not api_user or not api_secret:
+    res = SightengineVideoAdapter().analyze(
+        video_bytes, filename=filename, api_user=api_user, api_secret=api_secret
+    )
+    if res.status == "unavailable":
         return None
-    try:
-        url = "https://api.sightengine.com/1.0/video/check-sync.json"
-        params = {
-            "models": "genai",
-            "api_user": api_user.strip(),
-            "api_secret": api_secret.strip(),
-            "interval": "1.0"
+    if res.status == "success" and res.score is not None:
+        intervals = res.metadata.get("frame_intervals", 0)
+        return {
+            "ai_score": res.score,
+            "label": f"Sightengine Video GenAI Estimate: ~{res.score:.1%} across {intervals} sampled intervals (latency {res.latency_ms}ms)",
         }
-        # Post video stream directly
-        files = {"media": (filename, video_bytes, "video/mp4")}
-        resp = requests.post(url, files=files, data=params, timeout=25)
-        if resp.status_code == 200:
-            res_json = resp.json()
-            if res_json.get("status") == "success":
-                type_info = res_json.get("type", {})
-                ai_score = float(type_info.get("ai_generated", 0.5))
-                frames = res_json.get("frames", [])
-                frame_count = len(frames)
-                return {
-                    "ai_score": ai_score,
-                    "label": f"Sightengine Video GenAI Estimate: ~{ai_score:.1%} across {frame_count} sampled intervals"
-                }
-            err_msg = res_json.get("error", {}).get("message", "API returned non-success status")
-            return {"error": f"Sightengine video API error: {err_msg}"}
-        return {"error": f"Sightengine video API returned HTTP {resp.status_code} (check video plan/length limit); using local heuristics only."}
-    except Exception:
-        return {"error": "Sightengine video API request timed out or failed; using local heuristics only."}
-    return None
+    return {"error": f"Sightengine video API {res.status}: {res.error or 'request failed'}; using local heuristics only."}
 
 
 _AI_VIDEO_KEYWORDS = [

@@ -20,6 +20,8 @@ from typing import Optional
 import numpy as np
 import requests
 
+from detector.v2.adapters.hf_media import HFDeepfakeAudioAdapter
+
 
 @dataclass
 class AudioSignal:
@@ -49,43 +51,18 @@ _AI_AUDIO_KEYWORDS = [
 
 def query_hf_audio_api(audio_bytes: bytes, hf_token: Optional[str] = None) -> Optional[dict]:
     """
-    Queries Hugging Face Serverless Router Audio Classification API (Testing).
-    Model: mo-thecreator/Deepfake-audio-detection (requires HF_TOKEN).
+    Queries Hugging Face Serverless Router Audio Classification API (Testing) via V2 adapter
+    with shared circuit breakers, normalization, and retries.
     """
-    effective_token = hf_token or os.environ.get("HF_TOKEN")
-    if not effective_token:
+    res = HFDeepfakeAudioAdapter().analyze(audio_bytes, hf_token=hf_token)
+    if res.status == "unavailable":
         return None
-    try:
-        url = "https://router.huggingface.co/hf-inference/models/mo-thecreator/Deepfake-audio-detection"
-        headers = {"Authorization": f"Bearer {effective_token.strip()}"}
-        sample_payload = audio_bytes[:1500000]  # HF serverless payload limit (~1.5MB)
-        resp = requests.post(url, headers=headers, data=sample_payload, timeout=8)
-        if resp.status_code == 200:
-            data = resp.json()
-            if isinstance(data, list) and len(data) > 0:
-                items = data[0] if isinstance(data[0], list) else data
-                for item in items:
-                    lbl = str(item.get("label", "")).lower()
-                    score = float(item.get("score", 0.5))
-                    if any(k in lbl for k in ("fake", "synthetic", "deepfake", "ai", "spoof")):
-                        return {
-                            "ai_score": score,
-                            "label": f'Acoustic Model Estimate (Testing): "{item.get("label")}" (~{score:.1%})'
-                        }
-                    elif any(k in lbl for k in ("real", "bonafide", "human", "authentic")):
-                        return {
-                            "ai_score": 1.0 - score,
-                            "label": f'Acoustic Model Estimate (Testing): "{item.get("label")}" (~{score:.1%})'
-                        }
-                first = items[0]
-                return {
-                    "ai_score": float(first.get("score", 0.5)),
-                    "label": f'Acoustic model (Testing): {first.get("label")}'
-                }
-        return {"error": f"Hugging Face audio API returned HTTP {resp.status_code}; using local DSP heuristics only."}
-    except Exception:
-        return {"error": "Hugging Face audio API request timed out or failed; using local DSP heuristics only."}
-    return None
+    if res.status == "success" and res.score is not None:
+        return {
+            "ai_score": res.score,
+            "label": f'Acoustic Model Estimate (Testing): "{res.raw_label or "score"}" (~{res.score:.1%}, latency {res.latency_ms}ms)',
+        }
+    return {"error": f"Hugging Face audio API {res.status}: {res.error or 'request failed'}; using local DSP heuristics only."}
 
 
 def check_audio_metadata(audio_bytes: bytes) -> dict:

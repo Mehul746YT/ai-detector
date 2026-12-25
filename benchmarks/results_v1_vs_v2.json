@@ -1,0 +1,1599 @@
+{
+  "dataset": "benchmarks/data/test_benchmark.jsonl",
+  "total_samples": 1000,
+  "human_samples": 500,
+  "ai_samples": 500,
+  "v1_baseline": {
+    "mode": "v1",
+    "total_samples": 1000,
+    "classification_distribution": {
+      "Estimated Likely Human-Written": 637,
+      "Inconclusive / Mixed Signals": 339,
+      "Estimated Likely AI-Generated": 24
+    },
+    "overall_at_0_50": {
+      "n": 1000,
+      "tp": 51,
+      "tn": 472,
+      "fp": 28,
+      "fn": 449,
+      "accuracy": 0.523,
+      "precision": 0.6456,
+      "recall": 0.102,
+      "fpr": 0.056,
+      "fnr": 0.898,
+      "f1": 0.1762,
+      "auroc": 0.5162,
+      "brier_score": 0.2883,
+      "ece": 0.1665,
+      "reliability_diagram": [
+        {
+          "bin": "0.0-0.1",
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_ai_rate": null
+        },
+        {
+          "bin": "0.1-0.2",
+          "count": 175,
+          "mean_predicted_prob": 0.1604,
+          "empirical_ai_rate": 0.5943
+        },
+        {
+          "bin": "0.2-0.3",
+          "count": 233,
+          "mean_predicted_prob": 0.2538,
+          "empirical_ai_rate": 0.4378
+        },
+        {
+          "bin": "0.3-0.4",
+          "count": 281,
+          "mean_predicted_prob": 0.3524,
+          "empirical_ai_rate": 0.4093
+        },
+        {
+          "bin": "0.4-0.5",
+          "count": 232,
+          "mean_predicted_prob": 0.445,
+          "empirical_ai_rate": 0.5517
+        },
+        {
+          "bin": "0.5-0.6",
+          "count": 55,
+          "mean_predicted_prob": 0.5423,
+          "empirical_ai_rate": 0.5818
+        },
+        {
+          "bin": "0.6-0.7",
+          "count": 10,
+          "mean_predicted_prob": 0.6093,
+          "empirical_ai_rate": 0.9
+        },
+        {
+          "bin": "0.7-0.8",
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_ai_rate": null
+        },
+        {
+          "bin": "0.8-0.9",
+          "count": 14,
+          "mean_predicted_prob": 0.85,
+          "empirical_ai_rate": 0.7143
+        },
+        {
+          "bin": "0.9-1.0",
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_ai_rate": null
+        }
+      ]
+    },
+    "overall_at_0.6": {
+      "n": 1000,
+      "tp": 19,
+      "tn": 495,
+      "fp": 5,
+      "fn": 481,
+      "accuracy": 0.514,
+      "precision": 0.7917,
+      "recall": 0.038,
+      "fpr": 0.01,
+      "fnr": 0.962,
+      "f1": 0.0725,
+      "auroc": 0.5162,
+      "brier_score": 0.2883,
+      "ece": 0.1665,
+      "reliability_diagram": [
+        {
+          "bin": "0.0-0.1",
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_ai_rate": null
+        },
+        {
+          "bin": "0.1-0.2",
+          "count": 175,
+          "mean_predicted_prob": 0.1604,
+          "empirical_ai_rate": 0.5943
+        },
+        {
+          "bin": "0.2-0.3",
+          "count": 233,
+          "mean_predicted_prob": 0.2538,
+          "empirical_ai_rate": 0.4378
+        },
+        {
+          "bin": "0.3-0.4",
+          "count": 281,
+          "mean_predicted_prob": 0.3524,
+          "empirical_ai_rate": 0.4093
+        },
+        {
+          "bin": "0.4-0.5",
+          "count": 232,
+          "mean_predicted_prob": 0.445,
+          "empirical_ai_rate": 0.5517
+        },
+        {
+          "bin": "0.5-0.6",
+          "count": 55,
+          "mean_predicted_prob": 0.5423,
+          "empirical_ai_rate": 0.5818
+        },
+        {
+          "bin": "0.6-0.7",
+          "count": 10,
+          "mean_predicted_prob": 0.6093,
+          "empirical_ai_rate": 0.9
+        },
+        {
+          "bin": "0.7-0.8",
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_ai_rate": null
+        },
+        {
+          "bin": "0.8-0.9",
+          "count": 14,
+          "mean_predicted_prob": 0.85,
+          "empirical_ai_rate": 0.7143
+        },
+        {
+          "bin": "0.9-1.0",
+          "count": 0,
+          "mean_predicted_prob": null,
+          "empirical_ai_rate": null
+        }
+      ]
+    },
+    "latency_ms": {
+      "mean": 5.413,
+      "p50": 5.325,
+      "p95": 10.352,
+      "max": 19.759
+    },
+    "false_negative_count_at_0_50": 449,
+    "false_negative_by_category": {
+      "academic_essay": 161,
+      "long_text": 49,
+      "quoted_text": 36,
+      "short_text": 49,
+      "human_edited_ai": 46,
+      "article_informative": 100,
+      "informal_conversational": 5,
+      "formal_persuasive": 3
+    },
+    "false_positive_count_at_0_50": 28,
+    "false_positive_by_category": {
+      "quoted_text": 1,
+      "article_informative": 14,
+      "long_text": 6,
+      "ai_assisted_human": 6,
+      "technical_scientific": 1
+    },
+    "by_category": {
+      "academic_essay": {
+        "n": 340,
+        "human_count": 148,
+        "ai_count": 192,
+        "mean_prob_human": 0.2468,
+        "mean_prob_ai": 0.4206,
+        "classification_counts": {
+          "Estimated Likely Human-Written": 212,
+          "Inconclusive / Mixed Signals": 115,
+          "Estimated Likely AI-Generated": 13
+        },
+        "metrics_at_0_50": {
+          "n": 340,
+          "tp": 31,
+          "tn": 148,
+          "fp": 0,
+          "fn": 161,
+          "accuracy": 0.5265,
+          "precision": 1.0,
+          "recall": 0.1615,
+          "fpr": 0.0,
+          "fnr": 0.8385,
+          "f1": 0.278,
+          "auroc": 0.8789,
+          "brier_score": 0.2288,
+          "ece": 0.2419,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 59,
+              "mean_predicted_prob": 0.1656,
+              "empirical_ai_rate": 0.1017
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 88,
+              "mean_predicted_prob": 0.256,
+              "empirical_ai_rate": 0.3068
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 72,
+              "mean_predicted_prob": 0.3451,
+              "empirical_ai_rate": 0.6389
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 90,
+              "mean_predicted_prob": 0.4523,
+              "empirical_ai_rate": 0.9111
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 18,
+              "mean_predicted_prob": 0.5457,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 6,
+              "mean_predicted_prob": 0.6116,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 7,
+              "mean_predicted_prob": 0.85,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            }
+          ]
+        }
+      },
+      "ai_assisted_human": {
+        "n": 30,
+        "human_count": 30,
+        "ai_count": 0,
+        "mean_prob_human": 0.4357,
+        "mean_prob_ai": null,
+        "classification_counts": {
+          "Estimated Likely Human-Written": 12,
+          "Inconclusive / Mixed Signals": 16,
+          "Estimated Likely AI-Generated": 2
+        },
+        "human_fpr_at_0_50": 0.2,
+        "human_fpr_at_0.6": 0.0667
+      },
+      "article_informative": {
+        "n": 209,
+        "human_count": 109,
+        "ai_count": 100,
+        "mean_prob_human": 0.3998,
+        "mean_prob_ai": 0.2218,
+        "classification_counts": {
+          "Estimated Likely Human-Written": 151,
+          "Inconclusive / Mixed Signals": 55,
+          "Estimated Likely AI-Generated": 3
+        },
+        "metrics_at_0_50": {
+          "n": 209,
+          "tp": 0,
+          "tn": 95,
+          "fp": 14,
+          "fn": 100,
+          "accuracy": 0.4545,
+          "precision": 0.0,
+          "recall": 0.0,
+          "fpr": 0.1284,
+          "fnr": 1.0,
+          "f1": 0.0,
+          "auroc": 0.1016,
+          "brier_score": 0.3824,
+          "ece": 0.4158,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 55,
+              "mean_predicted_prob": 0.1538,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 36,
+              "mean_predicted_prob": 0.2492,
+              "empirical_ai_rate": 0.6389
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 63,
+              "mean_predicted_prob": 0.3526,
+              "empirical_ai_rate": 0.2063
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 41,
+              "mean_predicted_prob": 0.4372,
+              "empirical_ai_rate": 0.2195
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 11,
+              "mean_predicted_prob": 0.5348,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 1,
+              "mean_predicted_prob": 0.6059,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 2,
+              "mean_predicted_prob": 0.85,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            }
+          ]
+        }
+      },
+      "formal_persuasive": {
+        "n": 6,
+        "human_count": 3,
+        "ai_count": 3,
+        "mean_prob_human": 0.2886,
+        "mean_prob_ai": 0.4185,
+        "classification_counts": {
+          "Inconclusive / Mixed Signals": 2,
+          "Estimated Likely Human-Written": 4
+        },
+        "metrics_at_0_50": {
+          "n": 6,
+          "tp": 0,
+          "tn": 3,
+          "fp": 0,
+          "fn": 3,
+          "accuracy": 0.5,
+          "precision": 0.0,
+          "recall": 0.0,
+          "fpr": 0.0,
+          "fnr": 1.0,
+          "f1": 0.0,
+          "auroc": 0.7778,
+          "brier_score": 0.2147,
+          "ece": 0.2198,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 1,
+              "mean_predicted_prob": 0.22,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 3,
+              "mean_predicted_prob": 0.3211,
+              "empirical_ai_rate": 0.3333
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 2,
+              "mean_predicted_prob": 0.469,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            }
+          ]
+        }
+      },
+      "human_edited_ai": {
+        "n": 50,
+        "human_count": 0,
+        "ai_count": 50,
+        "mean_prob_human": null,
+        "mean_prob_ai": 0.3279,
+        "classification_counts": {
+          "Estimated Likely Human-Written": 34,
+          "Inconclusive / Mixed Signals": 15,
+          "Estimated Likely AI-Generated": 1
+        },
+        "ai_recall_at_0_50": 0.08,
+        "ai_fnr_at_0_50": 0.92,
+        "ai_recall_at_0.6": 0.02
+      },
+      "informal_conversational": {
+        "n": 5,
+        "human_count": 0,
+        "ai_count": 5,
+        "mean_prob_human": null,
+        "mean_prob_ai": 0.1912,
+        "classification_counts": {
+          "Estimated Likely Human-Written": 5
+        },
+        "ai_recall_at_0_50": 0.0,
+        "ai_fnr_at_0_50": 1.0,
+        "ai_recall_at_0.6": 0.0
+      },
+      "long_text": {
+        "n": 120,
+        "human_count": 60,
+        "ai_count": 60,
+        "mean_prob_human": 0.3352,
+        "mean_prob_ai": 0.3323,
+        "classification_counts": {
+          "Estimated Likely Human-Written": 80,
+          "Inconclusive / Mixed Signals": 37,
+          "Estimated Likely AI-Generated": 3
+        },
+        "metrics_at_0_50": {
+          "n": 120,
+          "tp": 11,
+          "tn": 54,
+          "fp": 6,
+          "fn": 49,
+          "accuracy": 0.5417,
+          "precision": 0.6471,
+          "recall": 0.1833,
+          "fpr": 0.1,
+          "fnr": 0.8167,
+          "f1": 0.2857,
+          "auroc": 0.464,
+          "brier_score": 0.3002,
+          "ece": 0.1789,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 27,
+              "mean_predicted_prob": 0.1556,
+              "empirical_ai_rate": 0.7037
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 26,
+              "mean_predicted_prob": 0.2552,
+              "empirical_ai_rate": 0.4231
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 28,
+              "mean_predicted_prob": 0.3485,
+              "empirical_ai_rate": 0.3214
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 22,
+              "mean_predicted_prob": 0.4373,
+              "empirical_ai_rate": 0.4545
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 14,
+              "mean_predicted_prob": 0.538,
+              "empirical_ai_rate": 0.5714
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 1,
+              "mean_predicted_prob": 0.6059,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 2,
+              "mean_predicted_prob": 0.85,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            }
+          ]
+        }
+      },
+      "quoted_text": {
+        "n": 80,
+        "human_count": 40,
+        "ai_count": 40,
+        "mean_prob_human": 0.306,
+        "mean_prob_ai": 0.3035,
+        "classification_counts": {
+          "Estimated Likely Human-Written": 60,
+          "Inconclusive / Mixed Signals": 18,
+          "Estimated Likely AI-Generated": 2
+        },
+        "metrics_at_0_50": {
+          "n": 80,
+          "tp": 4,
+          "tn": 39,
+          "fp": 1,
+          "fn": 36,
+          "accuracy": 0.5375,
+          "precision": 0.8,
+          "recall": 0.1,
+          "fpr": 0.025,
+          "fnr": 0.9,
+          "f1": 0.1778,
+          "auroc": 0.4813,
+          "brier_score": 0.3053,
+          "ece": 0.2138,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 19,
+              "mean_predicted_prob": 0.1585,
+              "empirical_ai_rate": 0.4737
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 25,
+              "mean_predicted_prob": 0.2452,
+              "empirical_ai_rate": 0.6
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 16,
+              "mean_predicted_prob": 0.3487,
+              "empirical_ai_rate": 0.375
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 15,
+              "mean_predicted_prob": 0.4494,
+              "empirical_ai_rate": 0.4
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 3,
+              "mean_predicted_prob": 0.5694,
+              "empirical_ai_rate": 0.6667
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 2,
+              "mean_predicted_prob": 0.6059,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            }
+          ]
+        }
+      },
+      "short_text": {
+        "n": 100,
+        "human_count": 50,
+        "ai_count": 50,
+        "mean_prob_human": 0.3766,
+        "mean_prob_ai": 0.356,
+        "classification_counts": {
+          "Inconclusive / Mixed Signals": 63,
+          "Estimated Likely Human-Written": 37
+        },
+        "metrics_at_0_50": {
+          "n": 100,
+          "tp": 1,
+          "tn": 50,
+          "fp": 0,
+          "fn": 49,
+          "accuracy": 0.51,
+          "precision": 1.0,
+          "recall": 0.02,
+          "fpr": 0.0,
+          "fnr": 0.98,
+          "f1": 0.0392,
+          "auroc": 0.402,
+          "brier_score": 0.2829,
+          "ece": 0.2028,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 2,
+              "mean_predicted_prob": 0.1866,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 18,
+              "mean_predicted_prob": 0.2646,
+              "empirical_ai_rate": 0.5
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 55,
+              "mean_predicted_prob": 0.3726,
+              "empirical_ai_rate": 0.5636
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 24,
+              "mean_predicted_prob": 0.4357,
+              "empirical_ai_rate": 0.2917
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 1,
+              "mean_predicted_prob": 0.5481,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            }
+          ]
+        }
+      },
+      "technical_scientific": {
+        "n": 60,
+        "human_count": 60,
+        "ai_count": 0,
+        "mean_prob_human": 0.3438,
+        "mean_prob_ai": null,
+        "classification_counts": {
+          "Estimated Likely Human-Written": 42,
+          "Inconclusive / Mixed Signals": 18
+        },
+        "human_fpr_at_0_50": 0.0167,
+        "human_fpr_at_0.6": 0.0
+      }
+    }
+  },
+  "v2_local_calibrated": {
+    "mode": "v2",
+    "total_samples": 1000,
+    "classification_distribution": {
+      "Inconclusive": 119,
+      "Human indicators detected": 351,
+      "AI indicators detected": 387,
+      "Mixed indicators": 143
+    },
+    "overall_at_0_50": {
+      "n": 1000,
+      "tp": 404,
+      "tn": 409,
+      "fp": 91,
+      "fn": 96,
+      "accuracy": 0.813,
+      "precision": 0.8162,
+      "recall": 0.808,
+      "fpr": 0.182,
+      "fnr": 0.192,
+      "f1": 0.8121,
+      "auroc": 0.8738,
+      "brier_score": 0.1383,
+      "ece": 0.0494,
+      "reliability_diagram": [
+        {
+          "bin": "0.0-0.1",
+          "count": 186,
+          "mean_predicted_prob": 0.0359,
+          "empirical_ai_rate": 0.1237
+        },
+        {
+          "bin": "0.1-0.2",
+          "count": 122,
+          "mean_predicted_prob": 0.1459,
+          "empirical_ai_rate": 0.0902
+        },
+        {
+          "bin": "0.2-0.3",
+          "count": 79,
+          "mean_predicted_prob": 0.2446,
+          "empirical_ai_rate": 0.1899
+        },
+        {
+          "bin": "0.3-0.4",
+          "count": 63,
+          "mean_predicted_prob": 0.3462,
+          "empirical_ai_rate": 0.3492
+        },
+        {
+          "bin": "0.4-0.5",
+          "count": 55,
+          "mean_predicted_prob": 0.4512,
+          "empirical_ai_rate": 0.4545
+        },
+        {
+          "bin": "0.5-0.6",
+          "count": 60,
+          "mean_predicted_prob": 0.5518,
+          "empirical_ai_rate": 0.5333
+        },
+        {
+          "bin": "0.6-0.7",
+          "count": 64,
+          "mean_predicted_prob": 0.6466,
+          "empirical_ai_rate": 0.6719
+        },
+        {
+          "bin": "0.7-0.8",
+          "count": 82,
+          "mean_predicted_prob": 0.7501,
+          "empirical_ai_rate": 0.7683
+        },
+        {
+          "bin": "0.8-0.9",
+          "count": 90,
+          "mean_predicted_prob": 0.8511,
+          "empirical_ai_rate": 0.9444
+        },
+        {
+          "bin": "0.9-1.0",
+          "count": 199,
+          "mean_predicted_prob": 0.9545,
+          "empirical_ai_rate": 0.9095
+        }
+      ]
+    },
+    "overall_at_0.62": {
+      "n": 1000,
+      "tp": 364,
+      "tn": 441,
+      "fp": 59,
+      "fn": 136,
+      "accuracy": 0.805,
+      "precision": 0.8605,
+      "recall": 0.728,
+      "fpr": 0.118,
+      "fnr": 0.272,
+      "f1": 0.7887,
+      "auroc": 0.8738,
+      "brier_score": 0.1383,
+      "ece": 0.0494,
+      "reliability_diagram": [
+        {
+          "bin": "0.0-0.1",
+          "count": 186,
+          "mean_predicted_prob": 0.0359,
+          "empirical_ai_rate": 0.1237
+        },
+        {
+          "bin": "0.1-0.2",
+          "count": 122,
+          "mean_predicted_prob": 0.1459,
+          "empirical_ai_rate": 0.0902
+        },
+        {
+          "bin": "0.2-0.3",
+          "count": 79,
+          "mean_predicted_prob": 0.2446,
+          "empirical_ai_rate": 0.1899
+        },
+        {
+          "bin": "0.3-0.4",
+          "count": 63,
+          "mean_predicted_prob": 0.3462,
+          "empirical_ai_rate": 0.3492
+        },
+        {
+          "bin": "0.4-0.5",
+          "count": 55,
+          "mean_predicted_prob": 0.4512,
+          "empirical_ai_rate": 0.4545
+        },
+        {
+          "bin": "0.5-0.6",
+          "count": 60,
+          "mean_predicted_prob": 0.5518,
+          "empirical_ai_rate": 0.5333
+        },
+        {
+          "bin": "0.6-0.7",
+          "count": 64,
+          "mean_predicted_prob": 0.6466,
+          "empirical_ai_rate": 0.6719
+        },
+        {
+          "bin": "0.7-0.8",
+          "count": 82,
+          "mean_predicted_prob": 0.7501,
+          "empirical_ai_rate": 0.7683
+        },
+        {
+          "bin": "0.8-0.9",
+          "count": 90,
+          "mean_predicted_prob": 0.8511,
+          "empirical_ai_rate": 0.9444
+        },
+        {
+          "bin": "0.9-1.0",
+          "count": 199,
+          "mean_predicted_prob": 0.9545,
+          "empirical_ai_rate": 0.9095
+        }
+      ]
+    },
+    "latency_ms": {
+      "mean": 30.19,
+      "p50": 36.921,
+      "p95": 54.126,
+      "max": 83.104
+    },
+    "false_negative_count_at_0_50": 96,
+    "false_negative_by_category": {
+      "academic_essay": 19,
+      "long_text": 12,
+      "short_text": 12,
+      "human_edited_ai": 9,
+      "article_informative": 32,
+      "quoted_text": 10,
+      "informal_conversational": 2
+    },
+    "false_positive_count_at_0_50": 91,
+    "false_positive_by_category": {
+      "short_text": 23,
+      "quoted_text": 7,
+      "technical_scientific": 18,
+      "ai_assisted_human": 7,
+      "article_informative": 16,
+      "academic_essay": 17,
+      "long_text": 3
+    },
+    "by_category": {
+      "academic_essay": {
+        "n": 340,
+        "human_count": 148,
+        "ai_count": 192,
+        "mean_prob_human": 0.191,
+        "mean_prob_ai": 0.8059,
+        "classification_counts": {
+          "Human indicators detected": 118,
+          "Mixed indicators": 28,
+          "AI indicators detected": 165,
+          "Inconclusive": 29
+        },
+        "metrics_at_0_50": {
+          "n": 340,
+          "tp": 173,
+          "tn": 131,
+          "fp": 17,
+          "fn": 19,
+          "accuracy": 0.8941,
+          "precision": 0.9105,
+          "recall": 0.901,
+          "fpr": 0.1149,
+          "fnr": 0.099,
+          "f1": 0.9058,
+          "auroc": 0.9641,
+          "brier_score": 0.0791,
+          "ece": 0.0598,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 70,
+              "mean_predicted_prob": 0.0298,
+              "empirical_ai_rate": 0.0143
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 26,
+              "mean_predicted_prob": 0.1431,
+              "empirical_ai_rate": 0.0769
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 25,
+              "mean_predicted_prob": 0.2425,
+              "empirical_ai_rate": 0.16
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 16,
+              "mean_predicted_prob": 0.3448,
+              "empirical_ai_rate": 0.3125
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 13,
+              "mean_predicted_prob": 0.4611,
+              "empirical_ai_rate": 0.5385
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 14,
+              "mean_predicted_prob": 0.5652,
+              "empirical_ai_rate": 0.7857
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 23,
+              "mean_predicted_prob": 0.643,
+              "empirical_ai_rate": 0.6957
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 23,
+              "mean_predicted_prob": 0.751,
+              "empirical_ai_rate": 0.7391
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 38,
+              "mean_predicted_prob": 0.8478,
+              "empirical_ai_rate": 0.9737
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 92,
+              "mean_predicted_prob": 0.9503,
+              "empirical_ai_rate": 1.0
+            }
+          ]
+        }
+      },
+      "ai_assisted_human": {
+        "n": 30,
+        "human_count": 30,
+        "ai_count": 0,
+        "mean_prob_human": 0.3029,
+        "mean_prob_ai": null,
+        "classification_counts": {
+          "AI indicators detected": 5,
+          "Mixed indicators": 11,
+          "Human indicators detected": 13,
+          "Inconclusive": 1
+        },
+        "human_fpr_at_0_50": 0.2333,
+        "human_fpr_at_0.62": 0.1667
+      },
+      "article_informative": {
+        "n": 209,
+        "human_count": 109,
+        "ai_count": 100,
+        "mean_prob_human": 0.2488,
+        "mean_prob_ai": 0.6081,
+        "classification_counts": {
+          "Mixed indicators": 52,
+          "Human indicators detected": 77,
+          "Inconclusive": 24,
+          "AI indicators detected": 56
+        },
+        "metrics_at_0_50": {
+          "n": 209,
+          "tp": 68,
+          "tn": 93,
+          "fp": 16,
+          "fn": 32,
+          "accuracy": 0.7703,
+          "precision": 0.8095,
+          "recall": 0.68,
+          "fpr": 0.1468,
+          "fnr": 0.32,
+          "f1": 0.7391,
+          "auroc": 0.8272,
+          "brier_score": 0.1641,
+          "ece": 0.1098,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 36,
+              "mean_predicted_prob": 0.047,
+              "empirical_ai_rate": 0.2778
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 36,
+              "mean_predicted_prob": 0.1496,
+              "empirical_ai_rate": 0.0556
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 18,
+              "mean_predicted_prob": 0.2482,
+              "empirical_ai_rate": 0.2222
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 16,
+              "mean_predicted_prob": 0.3445,
+              "empirical_ai_rate": 0.3125
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 19,
+              "mean_predicted_prob": 0.4417,
+              "empirical_ai_rate": 0.5789
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 20,
+              "mean_predicted_prob": 0.5535,
+              "empirical_ai_rate": 0.5
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 11,
+              "mean_predicted_prob": 0.6444,
+              "empirical_ai_rate": 0.8182
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 21,
+              "mean_predicted_prob": 0.7461,
+              "empirical_ai_rate": 0.9048
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 17,
+              "mean_predicted_prob": 0.8425,
+              "empirical_ai_rate": 0.8824
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 15,
+              "mean_predicted_prob": 0.9556,
+              "empirical_ai_rate": 1.0
+            }
+          ]
+        }
+      },
+      "formal_persuasive": {
+        "n": 6,
+        "human_count": 3,
+        "ai_count": 3,
+        "mean_prob_human": 0.2394,
+        "mean_prob_ai": 0.7326,
+        "classification_counts": {
+          "Inconclusive": 1,
+          "Mixed indicators": 1,
+          "AI indicators detected": 2,
+          "Human indicators detected": 2
+        },
+        "metrics_at_0_50": {
+          "n": 6,
+          "tp": 3,
+          "tn": 3,
+          "fp": 0,
+          "fn": 0,
+          "accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "fpr": 0.0,
+          "fnr": 0.0,
+          "f1": 1.0,
+          "auroc": 1.0,
+          "brier_score": 0.103,
+          "ece": 0.2534,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 1,
+              "mean_predicted_prob": 0.01,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 1,
+              "mean_predicted_prob": 0.2091,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 1,
+              "mean_predicted_prob": 0.499,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 1,
+              "mean_predicted_prob": 0.5282,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 1,
+              "mean_predicted_prob": 0.6796,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 0,
+              "mean_predicted_prob": null,
+              "empirical_ai_rate": null
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 1,
+              "mean_predicted_prob": 0.99,
+              "empirical_ai_rate": 1.0
+            }
+          ]
+        }
+      },
+      "human_edited_ai": {
+        "n": 50,
+        "human_count": 0,
+        "ai_count": 50,
+        "mean_prob_human": null,
+        "mean_prob_ai": 0.736,
+        "classification_counts": {
+          "Mixed indicators": 8,
+          "Human indicators detected": 6,
+          "AI indicators detected": 35,
+          "Inconclusive": 1
+        },
+        "ai_recall_at_0_50": 0.82,
+        "ai_fnr_at_0_50": 0.18,
+        "ai_recall_at_0.62": 0.74
+      },
+      "informal_conversational": {
+        "n": 5,
+        "human_count": 0,
+        "ai_count": 5,
+        "mean_prob_human": null,
+        "mean_prob_ai": 0.6093,
+        "classification_counts": {
+          "Inconclusive": 2,
+          "AI indicators detected": 2,
+          "Human indicators detected": 1
+        },
+        "ai_recall_at_0_50": 0.6,
+        "ai_fnr_at_0_50": 0.4,
+        "ai_recall_at_0.62": 0.4
+      },
+      "long_text": {
+        "n": 120,
+        "human_count": 60,
+        "ai_count": 60,
+        "mean_prob_human": 0.1942,
+        "mean_prob_ai": 0.706,
+        "classification_counts": {
+          "Inconclusive": 7,
+          "Human indicators detected": 46,
+          "AI indicators detected": 45,
+          "Mixed indicators": 22
+        },
+        "metrics_at_0_50": {
+          "n": 120,
+          "tp": 48,
+          "tn": 57,
+          "fp": 3,
+          "fn": 12,
+          "accuracy": 0.875,
+          "precision": 0.9412,
+          "recall": 0.8,
+          "fpr": 0.05,
+          "fnr": 0.2,
+          "f1": 0.8649,
+          "auroc": 0.8908,
+          "brier_score": 0.1185,
+          "ece": 0.1152,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 24,
+              "mean_predicted_prob": 0.0381,
+              "empirical_ai_rate": 0.1667
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 20,
+              "mean_predicted_prob": 0.1348,
+              "empirical_ai_rate": 0.05
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 7,
+              "mean_predicted_prob": 0.2352,
+              "empirical_ai_rate": 0.1429
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 12,
+              "mean_predicted_prob": 0.3443,
+              "empirical_ai_rate": 0.3333
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 6,
+              "mean_predicted_prob": 0.4489,
+              "empirical_ai_rate": 0.3333
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 5,
+              "mean_predicted_prob": 0.534,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 4,
+              "mean_predicted_prob": 0.6415,
+              "empirical_ai_rate": 0.5
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 11,
+              "mean_predicted_prob": 0.7566,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 12,
+              "mean_predicted_prob": 0.849,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 19,
+              "mean_predicted_prob": 0.957,
+              "empirical_ai_rate": 0.9474
+            }
+          ]
+        }
+      },
+      "quoted_text": {
+        "n": 80,
+        "human_count": 40,
+        "ai_count": 40,
+        "mean_prob_human": 0.2367,
+        "mean_prob_ai": 0.6908,
+        "classification_counts": {
+          "AI indicators detected": 30,
+          "Mixed indicators": 16,
+          "Human indicators detected": 28,
+          "Inconclusive": 6
+        },
+        "metrics_at_0_50": {
+          "n": 80,
+          "tp": 30,
+          "tn": 33,
+          "fp": 7,
+          "fn": 10,
+          "accuracy": 0.7875,
+          "precision": 0.8108,
+          "recall": 0.75,
+          "fpr": 0.175,
+          "fnr": 0.25,
+          "f1": 0.7792,
+          "auroc": 0.8672,
+          "brier_score": 0.1424,
+          "ece": 0.1054,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 14,
+              "mean_predicted_prob": 0.028,
+              "empirical_ai_rate": 0.2143
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 13,
+              "mean_predicted_prob": 0.1448,
+              "empirical_ai_rate": 0.1538
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 9,
+              "mean_predicted_prob": 0.2414,
+              "empirical_ai_rate": 0.1111
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 2,
+              "mean_predicted_prob": 0.3385,
+              "empirical_ai_rate": 0.5
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 5,
+              "mean_predicted_prob": 0.445,
+              "empirical_ai_rate": 0.6
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 2,
+              "mean_predicted_prob": 0.5581,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 9,
+              "mean_predicted_prob": 0.6482,
+              "empirical_ai_rate": 0.6667
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 6,
+              "mean_predicted_prob": 0.746,
+              "empirical_ai_rate": 0.6667
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 7,
+              "mean_predicted_prob": 0.8579,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 13,
+              "mean_predicted_prob": 0.9478,
+              "empirical_ai_rate": 1.0
+            }
+          ]
+        }
+      },
+      "short_text": {
+        "n": 100,
+        "human_count": 50,
+        "ai_count": 50,
+        "mean_prob_human": 0.4218,
+        "mean_prob_ai": 0.7136,
+        "classification_counts": {
+          "AI indicators detected": 37,
+          "Human indicators detected": 26,
+          "Inconclusive": 37
+        },
+        "metrics_at_0_50": {
+          "n": 100,
+          "tp": 38,
+          "tn": 27,
+          "fp": 23,
+          "fn": 12,
+          "accuracy": 0.65,
+          "precision": 0.623,
+          "recall": 0.76,
+          "fpr": 0.46,
+          "fnr": 0.24,
+          "f1": 0.6847,
+          "auroc": 0.724,
+          "brier_score": 0.2517,
+          "ece": 0.236,
+          "reliability_diagram": [
+            {
+              "bin": "0.0-0.1",
+              "count": 22,
+              "mean_predicted_prob": 0.0316,
+              "empirical_ai_rate": 0.1818
+            },
+            {
+              "bin": "0.1-0.2",
+              "count": 5,
+              "mean_predicted_prob": 0.1354,
+              "empirical_ai_rate": 0.4
+            },
+            {
+              "bin": "0.2-0.3",
+              "count": 6,
+              "mean_predicted_prob": 0.2545,
+              "empirical_ai_rate": 0.3333
+            },
+            {
+              "bin": "0.3-0.4",
+              "count": 4,
+              "mean_predicted_prob": 0.3487,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.4-0.5",
+              "count": 2,
+              "mean_predicted_prob": 0.4421,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.5-0.6",
+              "count": 5,
+              "mean_predicted_prob": 0.5406,
+              "empirical_ai_rate": 0.0
+            },
+            {
+              "bin": "0.6-0.7",
+              "count": 10,
+              "mean_predicted_prob": 0.6542,
+              "empirical_ai_rate": 0.7
+            },
+            {
+              "bin": "0.7-0.8",
+              "count": 9,
+              "mean_predicted_prob": 0.747,
+              "empirical_ai_rate": 0.5556
+            },
+            {
+              "bin": "0.8-0.9",
+              "count": 2,
+              "mean_predicted_prob": 0.8741,
+              "empirical_ai_rate": 1.0
+            },
+            {
+              "bin": "0.9-1.0",
+              "count": 35,
+              "mean_predicted_prob": 0.9678,
+              "empirical_ai_rate": 0.6857
+            }
+          ]
+        }
+      },
+      "technical_scientific": {
+        "n": 60,
+        "human_count": 60,
+        "ai_count": 0,
+        "mean_prob_human": 0.3717,
+        "mean_prob_ai": null,
+        "classification_counts": {
+          "Human indicators detected": 34,
+          "AI indicators detected": 10,
+          "Mixed indicators": 5,
+          "Inconclusive": 11
+        },
+        "human_fpr_at_0_50": 0.3,
+        "human_fpr_at_0.62": 0.1833
+      }
+    }
+  },
+  "delta": {
+    "accuracy_diff": 0.29,
+    "recall_diff": 0.706,
+    "fpr_diff": 0.126,
+    "f1_diff": 0.6359,
+    "auroc_diff": 0.3576,
+    "ece_diff": -0.1171
+  }
+}

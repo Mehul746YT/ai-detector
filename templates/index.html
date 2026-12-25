@@ -380,6 +380,51 @@
     .verdict-ai    { background:#2a0f0f; color:#e05252; border:1px solid #5a1a1a; }
     .verdict-human { background:#0d1f0d; color:#6abf69; border:1px solid #1a4a1a; }
     .verdict-mixed { background:#1e1805; color:#c9a227; border:1px solid #4a3a10; }
+    .verdict-inconclusive { background:#1a1916; color:#b8b0a0; border:1px solid #3a3830; }
+    .verdict-unavail { background:#231414; color:#c77a7a; border:1px solid #4d2626; }
+
+    .v2-badges {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;
+    }
+    .v2-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 4px;
+      background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .v2-badge strong { color: var(--text); font-weight: 600; }
+    .v2-explanation {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; padding: 12px 14px; margin-bottom: 14px;
+    }
+    .v2-explanation-title {
+      font-size: 0.72rem; font-weight: 600; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px;
+    }
+    .v2-explanation ul {
+      margin: 0; padding-left: 18px; font-size: 0.8rem; color: var(--text); line-height: 1.55;
+    }
+    .v2-actions {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;
+      padding-top: 12px; border-top: 1px solid var(--border);
+    }
+    .btn-secondary {
+      background: var(--surface2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 4px;
+      padding: 6px 12px; font-size: 0.76rem; font-weight: 600;
+      cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .progress-steps {
+      display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+      margin-top: 10px; font-size: 0.74rem; color: var(--muted);
+    }
+    .progress-step {
+      padding: 3px 9px; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--surface2);
+    }
+    .progress-step.done { border-color: #1a4a1a; color: #6abf69; }
+    .progress-step.active { border-color: var(--accent); color: var(--accent); }
 
     .bar-wrap { margin-bottom: 18px; }
     .bar-label {
@@ -879,14 +924,20 @@
 <!-- 1. TEXT PANEL -->
 <div class="panel active" id="panel-text">
   <div class="card">
-    <label class="card-label">Estimate AI Likelihood for Text, Articles, or Essays</label>
-    <textarea id="textInput" placeholder="Paste essay, email, news article, marketing copy, or prompt output... (minimum 10 words)"></textarea>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <label class="card-label" style="margin-bottom:0;">Dutton AI Detector 2.0 — Calibrated Text Analysis</label>
+      <span style="font-size:0.72rem; color:var(--accent); border:1px solid var(--border); background:var(--surface2); padding:2px 8px; border-radius:4px;">Language Support: English prose (min. 10 words; 50+ recommended)</span>
+    </div>
+    <textarea id="textInput" placeholder="Paste essay, article, email, or generated output... (minimum 10 words; 100+ words recommended for high evidence quality)"></textarea>
     <div class="meta">
-      <span id="textMeta">0 words</span>
-      <span>Stylometric Heuristics + Optional Hugging Face Test Model</span>
+      <span id="textMeta">0 words · 0 chars · Evidence: Insufficient (min 10 words)</span>
+      <span>Calibrated Statistical V2 Engine + Optional Hugging Face Ensemble</span>
     </div>
     <div class="privacy-box" id="privacy-text"></div>
-    <button class="btn" id="textBtn" onclick="analyzeText()">Estimate AI Likelihood</button>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <button class="btn" id="textBtn" onclick="analyzeText()">Run Calibrated Analysis</button>
+      <button class="btn-secondary" style="margin-top:14px; padding:11px 16px;" onclick="document.getElementById('textInput').value=''; document.getElementById('textInput').dispatchEvent(new Event('input')); document.getElementById('textResults').innerHTML='';">Clear</button>
+    </div>
   </div>
   <div id="textResults"></div>
 </div>
@@ -1055,8 +1106,8 @@ function updatePrivacyNotices() {
   const textBox = document.getElementById('privacy-text');
   if (textBox) {
     textBox.innerHTML = hfActive
-      ? `<span class="privacy-pill privacy-pill-external">Sends 1,000 Chars to Hugging Face</span><strong>Before you submit:</strong> Your text is <strong>not stored</strong> on our server (processed in memory only). Because a Hugging Face token is active, up to the first <strong>1,000 characters</strong> will be sent to <strong>Hugging Face</strong> (<code>SuperAnnotate/ai-detector</code>, testing) alongside local heuristics.`
-      : `<span class="privacy-pill privacy-pill-local">Not Stored · Local Only</span><strong>Before you submit:</strong> Your text is <strong>not stored</strong> on our server (processed in memory only) and <strong>not sent to any third parties</strong> unless you add a Hugging Face token in <em>Configure AI APIs</em>.`;
+      ? `<span class="privacy-pill privacy-pill-external">Sends Multi-Window Excerpts to Hugging Face</span><strong>Before you submit:</strong> Your text is <strong>not stored</strong> on our server (processed in memory only; raw submissions are never logged). Because a Hugging Face token is active, up to 3 sampled windows (~1,000 chars each) will be sent to <strong>Hugging Face</strong> (<code>SuperAnnotate/ai-detector</code> &amp; <code>fakespot-ai/roberta-base-ai-text-detection-v1</code>) alongside our local V2 model.`
+      : `<span class="privacy-pill privacy-pill-local">Not Stored · Local V2 Only</span><strong>Before you submit:</strong> Your text is <strong>not stored</strong> on our server (processed in memory only; raw text is never logged) and <strong>not sent to third parties</strong> unless you add a Hugging Face token in <em>Configure AI APIs</em>.`;
   }
 
   const imgBox = document.getElementById('privacy-images');
@@ -1477,8 +1528,14 @@ function handleReverseMediaUpload(file) {
 
 
 document.getElementById('textInput').addEventListener('input', function() {
-  const w = this.value.trim().split(/\s+/).filter(Boolean).length;
-  document.getElementById('textMeta').textContent = w + ' words';
+  const txt = this.value.trim();
+  const w = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
+  const c = this.value.length;
+  let tier = 'Insufficient (min 10 words)';
+  if (w >= 100) tier = 'High';
+  else if (w >= 50) tier = 'Moderate';
+  else if (w >= 10) tier = 'Low (short input)';
+  document.getElementById('textMeta').textContent = `${w} words · ${c} chars · Evidence: ${tier}`;
 });
 document.getElementById('codeInput').addEventListener('input', function() {
   const lines = this.value.split('\n').filter(l => l.trim()).length;
@@ -1486,13 +1543,135 @@ document.getElementById('codeInput').addEventListener('input', function() {
 });
 
 function barColor(pct) {
-  return pct >= 60 ? '#c0392b' : pct >= 40 ? '#c9a227' : '#4a8c4a';
+  return pct >= 62 ? '#c0392b' : pct >= 38 ? '#c9a227' : '#4a8c4a';
+}
+
+function verdictCssClass(label, pct) {
+  const l = (label || '').toLowerCase();
+  if (l.includes('unable') || l.includes('error') || l.includes('insufficient')) return 'verdict-unavail';
+  if (l.includes('inconclusive')) return 'verdict-inconclusive';
+  if (l.includes('mixed')) return 'verdict-mixed';
+  if (l.includes('human')) return 'verdict-human';
+  if (l.includes('ai indicators') || l.includes('likely ai')) return 'verdict-ai';
+  return pct >= 60 ? 'verdict-ai' : pct >= 38 ? 'verdict-mixed' : 'verdict-human';
+}
+
+window._lastReportData = null;
+
+function copyReportSummary() {
+  if (!window._lastReportData) return;
+  const d = window._lastReportData;
+  const cls = d.classification || d.verdict || 'Unknown';
+  const prob = (d.calibrated_probability !== null && d.calibrated_probability !== undefined)
+    ? `${Math.round(d.calibrated_probability * 100)}%`
+    : (typeof d.final_score === 'number' ? `${Math.round(d.final_score * 100)}%` : 'N/A');
+  const ci = Array.isArray(d.uncertainty_interval)
+    ? `${Math.round(d.uncertainty_interval[0] * 100)}%-${Math.round(d.uncertainty_interval[1] * 100)}%`
+    : 'N/A';
+  const textOut = [
+    'Dutton & Co. — AI Detector 2.0 Report',
+    `Request ID: ${d.request_id || 'N/A'}`,
+    `Classification: ${cls}`,
+    `Calibrated AI Estimate: ${prob} (Interval: ${ci})`,
+    `Word Count: ${d.word_count ?? 'N/A'}`,
+    `Evidence Quality: ${d.evidence_quality || 'Standard'}`,
+    `Provider Agreement: ${d.provider_agreement || 'Single Source'}`,
+    d.explanation && d.explanation.length ? `Explanation:\n- ${d.explanation.join('\n- ')}` : '',
+    `Notice: ${d.limitations_notice || 'AI detection results are probabilistic indicators, not definitive proof of authorship.'}`,
+  ].filter(Boolean).join('\n');
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(textOut).then(() => {
+      const btn = document.getElementById('copyReportBtn');
+      if (btn) { btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy Report'; }, 1600); }
+    });
+  }
+}
+
+function downloadReportFile(format) {
+  if (!window._lastReportData) return;
+  const d = window._lastReportData;
+  let content, mime, ext;
+  if (format === 'json') {
+    content = JSON.stringify(d, null, 2);
+    mime = 'application/json';
+    ext = 'json';
+  } else {
+    const cls = d.classification || d.verdict || 'Unknown';
+    const prob = (d.calibrated_probability !== null && d.calibrated_probability !== undefined)
+      ? `${Math.round(d.calibrated_probability * 100)}%`
+      : (typeof d.final_score === 'number' ? `${Math.round(d.final_score * 100)}%` : 'N/A');
+    content = [
+      'Dutton & Co. — AI Detector 2.0 Analysis Report',
+      '==============================================',
+      `Classification: ${cls}`,
+      `Calibrated AI Estimate: ${prob}`,
+      d.uncertainty_interval ? `Uncertainty Interval: ${Math.round(d.uncertainty_interval[0]*100)}% - ${Math.round(d.uncertainty_interval[1]*100)}%` : '',
+      `Evidence Quality: ${d.evidence_quality || 'N/A'}`,
+      `Provider Agreement: ${d.provider_agreement || 'N/A'}`,
+      `Words Evaluated: ${d.word_count ?? 'N/A'}`,
+      '',
+      'Analysis Explanation:',
+      ...(d.explanation || []).map(x => ` * ${x}`),
+      '',
+      'Limitations Notice:',
+      d.limitations_notice || 'AI detection results are probabilistic indicators, not definitive proof of authorship.',
+    ].filter(x => x !== null).join('\n');
+    mime = 'text/plain';
+    ext = 'txt';
+  }
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `dutton-detector-report.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
 }
 
 function renderResult(data, title, sub, rawQuery = '', previewUrl = '', isVideo = false) {
-  const pct = Math.round(data.final_score * 100);
-  const bc  = barColor(pct);
-  const vc  = pct >= 60 ? 'verdict-ai' : pct >= 40 ? 'verdict-mixed' : 'verdict-human';
+  window._lastReportData = data;
+  const hasProb = (data.calibrated_probability !== null && data.calibrated_probability !== undefined)
+    || (typeof data.final_score === 'number' && !String(data.classification || data.verdict).toLowerCase().includes('unable'));
+  const rawVal = (data.calibrated_probability !== null && data.calibrated_probability !== undefined)
+    ? data.calibrated_probability
+    : data.final_score;
+  const pct = hasProb ? Math.round(rawVal * 100) : 0;
+  const bc  = hasProb ? barColor(pct) : '#6b675c';
+  const verdictText = data.classification || data.verdict || 'Inconclusive';
+  const vc  = verdictCssClass(verdictText, pct);
+
+  const ciHtml = Array.isArray(data.uncertainty_interval)
+    ? ` <span style="color:var(--muted); font-weight:400; font-size:0.74rem;">(uncertainty range ${Math.round(data.uncertainty_interval[0] * 100)}%–${Math.round(data.uncertainty_interval[1] * 100)}%)</span>`
+    : '';
+
+  const v2MetaBadges = (data.evidence_quality || data.provider_agreement || data.quality)
+    ? `<div class="v2-badges">
+        ${data.evidence_quality ? `<span class="v2-badge">Evidence Quality: <strong>${escapeHtml(data.evidence_quality)}</strong></span>` : ''}
+        ${data.provider_agreement ? `<span class="v2-badge">Provider Agreement: <strong>${escapeHtml(data.provider_agreement)}</strong></span>` : ''}
+        ${data.quality && data.quality.detected_language ? `<span class="v2-badge">Language: <strong>${escapeHtml(data.quality.detected_language)}</strong></span>` : ''}
+        ${data.cached ? `<span class="v2-badge">Cache: <strong>Hit</strong></span>` : ''}
+        ${data.total_latency_ms !== undefined && data.total_latency_ms !== null ? `<span class="v2-badge">Latency: <strong>${data.total_latency_ms} ms</strong></span>` : ''}
+      </div>`
+    : '';
+
+  const explList = Array.isArray(data.explanation) && data.explanation.length > 0
+    ? `<div class="v2-explanation">
+        <div class="v2-explanation-title">Analysis Explanation</div>
+        <ul>${data.explanation.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+      </div>`
+    : '';
+
+  const providersHtml = Array.isArray(data.providers) && data.providers.length > 0
+    ? `<div style="margin-bottom:14px; font-size:0.76rem; color:var(--muted);">
+        <strong>Engines Evaluated:</strong> ${data.providers.map(p => {
+          const st = p.status === 'success' ? `ok (~${Math.round((p.score || 0)*100)}%, ${p.latency_ms}ms)` : p.status;
+          return `${escapeHtml(p.model_version || p.provider)} [${escapeHtml(st)}]`;
+        }).join(' · ')}
+      </div>`
+    : '';
+
   const sigs = (data.signals || []).map(s => {
     const spct = Math.round(s.ai_score * 100);
     const scol = barColor(spct);
@@ -1506,17 +1685,18 @@ function renderResult(data, title, sub, rawQuery = '', previewUrl = '', isVideo 
 
   const apiBadge = data.api_used
     ? `<div style="display:inline-block; margin-top:6px; font-size:0.74rem; letter-spacing:0.03em; color:var(--accent); background:var(--surface2); border:1px solid var(--accent); padding:2px 8px; border-radius:4px; font-weight:600;">
-        Estimate includes: ${escapeHtml(data.api_used)} + local heuristics
+        Active Pipeline: ${escapeHtml(data.api_used)}
        </div>`
     : `<div style="display:inline-block; margin-top:6px; font-size:0.74rem; letter-spacing:0.03em; color:var(--muted); background:var(--surface2); border:1px solid var(--border); padding:2px 8px; border-radius:4px;">
-        Local heuristics &amp; metadata estimate only (no external AI API used)
+        Local calibrated &amp; heuristic estimate only (no external API token active)
        </div>`;
 
   const apiNoteHtml = data.api_note
-    ? `<div class="tip" style="margin-top:12px; border-left-color:#c0392b;"><strong>External API Note:</strong> ${escapeHtml(data.api_note)}</div>`
+    ? `<div class="tip" style="margin-top:12px; border-left-color:#c0392b;"><strong>Provider Status Note:</strong> ${escapeHtml(data.api_note)}</div>`
     : '';
 
   const showReverseBtn = !!(rawQuery && (title.includes('IMAGES') || title.includes('Image') || title.includes('VIDEO') || title.includes('Video')));
+  const noticeText = data.limitations_notice || 'AI detection results are probabilistic indicators, not definitive proof of authorship. False positives and false negatives are possible. Results should not be used as the sole basis for academic, professional or disciplinary decisions.';
 
   return `<div class="result-card">
     <div class="result-header">
@@ -1525,26 +1705,29 @@ function renderResult(data, title, sub, rawQuery = '', previewUrl = '', isVideo 
         <div class="result-sub">${escapeHtml(sub)}</div>
         ${apiBadge}
       </div>
-      <div class="verdict ${vc}">${escapeHtml(data.verdict)}</div>
+      <div class="verdict ${vc}">${escapeHtml(verdictText)}</div>
     </div>
-    <div class="bar-wrap">
+    ${v2MetaBadges}
+    ${hasProb ? `<div class="bar-wrap">
       <div class="bar-label">
-        <span>Estimated AI Likelihood (Not Proof)</span>
-        <span style="color:${bc};font-weight:700">~${pct}%</span>
+        <span>Calibrated AI Indicator Estimate</span>
+        <span style="color:${bc};font-weight:700">~${pct}%${ciHtml}</span>
       </div>
       <div class="bar"><div class="bar-fill" style="width:${pct}%;background:${bc}"></div></div>
-    </div>
-    <div class="signals-label">Signal Breakdown (Individual Estimates)</div>
-    <div class="signals">${sigs}</div>
+    </div>` : ''}
+    ${explList}
+    ${providersHtml}
+    ${sigs ? `<div class="signals-label">Signal Breakdown (Component Indicators)</div><div class="signals">${sigs}</div>` : ''}
     ${apiNoteHtml}
     <div class="tip">
-      <strong>False Positives &amp; Estimate Disclaimer:</strong> This score is an automated statistical estimate, <strong>not proof</strong>. Human-authored content (formal/academic writing, non-native phrasing, edited/cropped photos without EXIF, compressed audio, or standard boilerplate code) can trigger <strong>false positives</strong>, and AI content can produce false negatives. Do not use this output as sole evidence for academic, legal, or disciplinary decisions.
+      <strong>Limitations &amp; Calibration Notice:</strong> ${escapeHtml(noticeText)}
     </div>
-    ${showReverseBtn ? `
-      <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <span style="font-size:0.8rem; color:var(--muted);">Look up filename or upload manually to visual search engines:</span>
-        <button class="btn" style="margin-top:0; padding:6px 14px; font-size:0.8rem;" data-query="${escapeHtml(rawQuery)}" data-preview="${escapeHtml(safeUrl(previewUrl, true))}" data-video="${isVideo ? 'true' : 'false'}" onclick="triggerReverseFromResult(this)">Open Archive &amp; Web Lookup</button>
-      </div>` : ''}
+    <div class="v2-actions">
+      <button class="btn-secondary" id="copyReportBtn" onclick="copyReportSummary()">Copy Report</button>
+      <button class="btn-secondary" onclick="downloadReportFile('json')">Export JSON</button>
+      <button class="btn-secondary" onclick="downloadReportFile('txt')">Export TXT</button>
+      ${showReverseBtn ? `<button class="btn" style="margin-top:0; margin-left:auto; padding:6px 14px; font-size:0.78rem;" data-query="${escapeHtml(rawQuery)}" data-preview="${escapeHtml(safeUrl(previewUrl, true))}" data-video="${isVideo ? 'true' : 'false'}" onclick="triggerReverseFromResult(this)">Open Archive &amp; Web Lookup</button>` : ''}
+    </div>
   </div>`;
 }
 
@@ -1554,8 +1737,15 @@ async function analyzeText() {
   const btn = document.getElementById('textBtn');
   btn.disabled = true;
   const out = document.getElementById('textResults');
-  out.innerHTML = `<div class="loader"><div class="spinner"></div><br>Computing stylometric estimates${hasEffectiveHf() ? ' &amp; querying Hugging Face test model' : ''}...</div>`;
-  
+  out.innerHTML = `<div class="loader">
+    <div class="spinner"></div><br>Running Dutton AI Detector 2.0 Pipeline...
+    <div class="progress-steps">
+      <span class="progress-step done" id="pstep1">1. Input &amp; Language Validation</span>
+      <span class="progress-step active" id="pstep2">2. Statistical &amp; Cloud Engines</span>
+      <span class="progress-step" id="pstep3">3. Platt Calibration &amp; Uncertainty</span>
+    </div>
+  </div>`;
+
   const creds = getApiCredentials();
   const headers = {'Content-Type': 'application/json'};
   if (creds.hfToken) headers['X-HF-Token'] = creds.hfToken;
@@ -1567,9 +1757,11 @@ async function analyzeText() {
       body: JSON.stringify({text})
     });
     const data = await res.json();
-    out.innerHTML = data.error
-      ? `<div class="card err">Error: ${escapeHtml(data.error)}</div>`
-      : renderResult(data, 'Text Likelihood Estimate', `${data.word_count} words evaluated`);
+    if (data.error && !data.classification) {
+      out.innerHTML = `<div class="card err">Error: ${escapeHtml(data.error)}</div>`;
+    } else {
+      out.innerHTML = renderResult(data, 'Dutton V2 Text Analysis', `${data.word_count ?? 0} words evaluated`);
+    }
   } catch(e) {
     out.innerHTML = `<div class="card err">Error: Server error: ${escapeHtml(e.message)}</div>`;
   } finally { btn.disabled = false; }

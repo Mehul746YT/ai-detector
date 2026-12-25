@@ -10,11 +10,13 @@ Supports:
 """
 
 import dataclasses
+import logging
 import os
 import re
+import uuid
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, g, jsonify, render_template, request, send_file
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
@@ -26,9 +28,16 @@ from detector.audio_detector import analyze_audio
 from detector.document_detector import analyze_document
 from detector.code_detector import analyze_code
 from detector.video_detector import analyze_video
+from detector.v2.adapters.local_engine import load_model_artifact
+from detector.v2.cache import SlidingWindowRateLimiter
+from detector.v2.pipeline import DEFAULT_TEXT_PIPELINE
+from detector.v2.reliability import GLOBAL_REGISTRY
+
+logger = logging.getLogger("dutton.detector")
 
 app = Flask(__name__, template_folder=TEMPLATES_DIR, static_folder=PUBLIC_DIR)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024  # 64 MB upload limit
+_RATE_LIMITER = SlidingWindowRateLimiter(max_requests=60, window_seconds=60)
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".heic"}
 AUDIO_EXTS = {".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac"}
@@ -80,11 +89,67 @@ def logo_svg():
     return ("", 204)
 
 
+def _client_key() -> str:
+    fwd = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return fwd or request.remote_addr or "unknown"
+
+
+@app.before_request
+def _assign_request_id():
+    g.request_id = request.headers.get("X-Request-Id") or f"req_{uuid.uuid4().hex[:12]}"
+
+
+@app.after_request
+def _attach_trace_headers(response):
+    req_id = getattr(g, "request_id", None)
+    if req_id:
+        response.headers["X-Request-Id"] = req_id
+    response.headers["X-Detector-Version"] = "2.0"
+    return response
+
+
+@app.errorhandler(413)
+def _handle_too_large(_err):
+    return jsonify({"error": "Payload exceeds maximum allowed upload size (64 MB).", "request_id": getattr(g, "request_id", None)}), 413
+
+
+@app.errorhandler(500)
+def _handle_internal_error(err):
+    logger.error("Unhandled internal error request_id=%s type=%s", getattr(g, "request_id", None), type(err).__name__)
+    return jsonify({"error": "Internal server error during analysis.", "request_id": getattr(g, "request_id", None)}), 500
+
+
+@app.route("/health", methods=["GET"])
+def health_check():
+    snapshot = GLOBAL_REGISTRY.snapshot()
+    open_circuits = [p["provider"] for p in snapshot if p["runtime_health"]["circuit_state"] == "open"]
+    model_loaded = load_model_artifact() is not None
+    return jsonify({
+        "status": "degraded" if open_circuits else "ok",
+        "version": "2.0",
+        "local_model_loaded": model_loaded,
+        "server_hf_configured": bool(os.environ.get("HF_TOKEN")),
+        "server_se_configured": bool(os.environ.get("SIGHTENGINE_API_USER") and os.environ.get("SIGHTENGINE_API_SECRET")),
+        "open_circuits": open_circuits,
+        "provider_count": len(snapshot),
+        "request_id": getattr(g, "request_id", None),
+    })
+
+
+@app.route("/api/providers", methods=["GET"])
+def api_providers():
+    return jsonify({
+        "version": "2.0",
+        "providers": GLOBAL_REGISTRY.snapshot(),
+        "request_id": getattr(g, "request_id", None),
+    })
+
+
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def catch_all(path):
-    if path.startswith("analyze/") or path.startswith("verify/"):
-        return jsonify({"error": "Method Not Allowed"}), 405
+    if path.startswith(("analyze/", "verify/", "api/")):
+        return jsonify({"error": "Endpoint not found or method not allowed", "request_id": getattr(g, "request_id", None)}), 404
     server_hf_configured = bool(os.environ.get("HF_TOKEN"))
     server_se_configured = bool(os.environ.get("SIGHTENGINE_API_USER") and os.environ.get("SIGHTENGINE_API_SECRET"))
     return render_template(
@@ -94,20 +159,91 @@ def catch_all(path):
     )
 
 
+def _check_rate_limit():
+    if not _RATE_LIMITER.allow(_client_key()):
+        return jsonify({
+            "error": "Rate limit exceeded (60 requests/min). Please wait briefly before retrying.",
+            "request_id": getattr(g, "request_id", None),
+        }), 429
+    return None
+
+
+@app.route("/api/v2/analyze/text", methods=["POST"])
+def analyze_text_v2_route():
+    limited = _check_rate_limit()
+    if limited:
+        return limited
+
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON body; expected object with 'text'.", "request_id": getattr(g, "request_id", None)}), 400
+
+    raw_text = data.get("text")
+    if not isinstance(raw_text, str) or not raw_text.strip():
+        return jsonify({"error": "Field 'text' must be a non-empty string.", "request_id": getattr(g, "request_id", None)}), 400
+
+    hf_token = request.headers.get("X-HF-Token") or data.get("hf_token")
+    use_cache = bool(data.get("use_cache", True))
+    enable_external = bool(data.get("enable_external", True))
+
+    v2_resp = DEFAULT_TEXT_PIPELINE.analyze(
+        raw_text=raw_text,
+        hf_token=hf_token if isinstance(hf_token, str) else None,
+        use_cache=use_cache,
+        enable_external=enable_external,
+    )
+    payload = v2_resp.to_dict()
+    payload["request_id"] = getattr(g, "request_id", payload["request_id"])
+    logger.info(
+        "text_v2 request_id=%s words=%d class=%s cached=%s ms=%d",
+        payload["request_id"], v2_resp.word_count, v2_resp.classification, v2_resp.cached, v2_resp.total_latency_ms
+    )
+    return jsonify(payload)
+
+
 @app.route("/analyze/text", methods=["POST"])
 def analyze_text_route():
+    limited = _check_rate_limit()
+    if limited:
+        return limited
+
     data = request.get_json(force=True, silent=True) or {}
-    text = data.get("text", "").strip()
-    if not text:
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON payload."}), 400
+
+    raw_text = data.get("text", "")
+    if not isinstance(raw_text, str) or not raw_text.strip():
         return jsonify({"error": "No text provided for analysis."}), 400
 
     hf_token = request.headers.get("X-HF-Token") or data.get("hf_token")
-    result = analyze_text(text, hf_token=hf_token)
-    return jsonify(_serialize(result))
+    result = analyze_text(raw_text, hf_token=hf_token if isinstance(hf_token, str) else None)
+    out = _serialize(result)
+    v2_data = out.pop("v2_data", None) or {}
+    # Merge rich V2 fields while keeping final_score / verdict / word_count / signals / api_used / api_note / error
+    out.update({
+        "version": v2_data.get("version", "2.0"),
+        "request_id": getattr(g, "request_id", v2_data.get("request_id")),
+        "classification": v2_data.get("classification", result.verdict),
+        "calibrated_probability": v2_data.get("calibrated_probability"),
+        "uncertainty_interval": v2_data.get("uncertainty_interval"),
+        "evidence_quality": v2_data.get("evidence_quality"),
+        "provider_agreement": v2_data.get("provider_agreement"),
+        "quality": v2_data.get("quality"),
+        "providers": v2_data.get("providers", []),
+        "explanation": v2_data.get("explanation", []),
+        "limitations_notice": v2_data.get("limitations_notice"),
+        "cached": v2_data.get("cached", False),
+        "total_latency_ms": v2_data.get("total_latency_ms"),
+    })
+    logger.info("text request_id=%s words=%d class=%s", out["request_id"], result.word_count, out["classification"])
+    return jsonify(out)
 
 
 @app.route("/analyze/code", methods=["POST"])
 def analyze_code_route():
+    limited = _check_rate_limit()
+    if limited:
+        return limited
     data = request.get_json(force=True, silent=True) or {}
     code = data.get("code", "").strip()
     filename = data.get("filename", "code_snippet.py")
@@ -120,6 +256,9 @@ def analyze_code_route():
 
 @app.route("/analyze/media", methods=["POST"])
 def analyze_media_route():
+    limited = _check_rate_limit()
+    if limited:
+        return limited
     if "file" not in request.files:
         return jsonify({"error": "No file uploaded."}), 400
 
