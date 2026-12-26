@@ -1,12 +1,8 @@
-# Dependency directories
-node_modules/
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Editor files
-.vscode/
-.idea/
-*.swp
-*.swo
+__pycache__/
+*.pyc
+*.pyo
+.env
+benchmarks/data_v3/
+benchmarks/data_v3_raw/
+benchmarks/data/
+benchmarks/models_v3/

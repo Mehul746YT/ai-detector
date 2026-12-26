@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dutton AI Detector 3.0 — Staging Preview (Track A)</title>
+  <meta name="description" content="Dutton & Co. AI Detector 3.0 staging preview powered by calibrated Track A stylometric and syntactic analysis. Probabilistic estimates only, never proof of authorship." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0e0a;
+      --surface: #1a1811;
+      --surface2: #242118;
+      --border: #3a3320;
+      --gold: #c9a227;
+      --gold-lt: #e7c65c;
+      --text: #f7f4ec;
+      --muted: #ada083;
+      --ai: #d45d48;
+      --human: #4f9d69;
+      --mixed: #d49a2a;
+      --inconclusive: #7c98b3;
+      --unable: #8a8375;
+      --radius: 10px;
+      --font-serif: 'Playfair Display', Georgia, serif;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      min-height: 100vh;
+      padding-bottom: 56px;
+    }
+
+    /* Staging Notice Bar */
+    .staging-bar {
+      background: #231e10;
+      border-bottom: 1px solid #4c401d;
+      padding: 8px 16px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--gold-lt);
+    }
+    .staging-bar a { color: var(--text); text-decoration: underline; margin-left: 8px; }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 16px 0;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-mark {
+      font-family: var(--font-serif);
+      font-size: 2.3rem;
+      font-weight: 700;
+      color: var(--gold);
+      line-height: 1;
+    }
+    header h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.45rem, 3.2vw, 2rem);
+      font-weight: 700;
+    }
+    header h1 span { color: var(--gold); }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.86rem;
+      margin-top: 6px;
+    }
+    .meta-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .pill {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 11px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .pill strong { color: var(--gold-lt); }
+
+    /* Cards & Layout */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--gold-lt);
+      letter-spacing: 0.02em;
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .btn-chip {
+      background: var(--surface2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .btn-chip:hover { border-color: var(--gold); color: var(--text); }
+
+    textarea {
+      width: 100%;
+      min-height: 210px;
+      background: #13110c;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--font-sans);
+      font-size: 0.94rem;
+      line-height: 1.6;
+      resize: vertical;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+
+    .meter-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .evidence-badge {
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+
+    .privacy-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #151812;
+      border: 1px solid #2b3824;
+      font-size: 0.78rem;
+      color: #b7c8ab;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .btn-primary {
+      background: var(--gold);
+      color: #12100a;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 22px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--gold-lt); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { border-color: var(--gold); }
+
+    /* Result Banner */
+    #resultPanel { display: none; }
+    .verdict-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .state-badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+    }
+    .state-ai { background: rgba(212,93,72,0.16); color: #ff8e79; border-color: var(--ai); }
+    .state-human { background: rgba(79,157,105,0.16); color: #8be0a5; border-color: var(--human); }
+    .state-mixed { background: rgba(212,154,42,0.16); color: #f6c968; border-color: var(--mixed); }
+    .state-inconclusive { background: rgba(124,152,179,0.16); color: #b4d1ee; border-color: var(--inconclusive); }
+    .state-unable { background: rgba(138,131,117,0.18); color: #ccc5b7; border-color: var(--unable); }
+
+    .prob-readout {
+      text-align: right;
+      min-width: 190px;
+    }
+    .prob-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .prob-caption {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .range-track {
+      position: relative;
+      height: 10px;
+      background: #12100b;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      margin: 14px 0 6px;
+      overflow: hidden;
+    }
+    .range-interval {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(201,162,39,0.35);
+    }
+    .range-point {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      width: 4px;
+      background: var(--gold-lt);
+      border-radius: 2px;
+    }
+    .range-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.71rem;
+      color: var(--muted);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin: 16px 0;
+    }
+    .metric-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .metric-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .metric-val { font-size: 0.94rem; font-weight: 600; margin-top: 2px; }
+
+    .explain-list {
+      list-style: disc;
+      padding-left: 20px;
+      margin: 10px 0 14px;
+      font-size: 0.87rem;
+      color: var(--text);
+    }
+    .explain-list li { margin-bottom: 5px; }
+
+    .submodel-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .submodel-item {
+      background: #14120c;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+
+    .warning-banner {
+      background: #231912;
+      border: 1px solid #5d3d28;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 14px;
+      font-size: 0.81rem;
+      color: #f0cab0;
+    }
+
+    .states-guide {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .states-guide div {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .states-guide strong { display: block; color: var(--text); margin-bottom: 3px; }
+
+    .error-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(212,93,72,0.16);
+      border: 1px solid var(--ai);
+      color: #ffb8ac;
+      font-size: 0.84rem;
+    }
+
+    @media (max-width: 600px) {
+      .prob-readout { text-align: left; }
+      textarea { min-height: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="staging-bar">
+    <strong>STAGING ENVIRONMENT (Dutton AI Detector 3.0 — Track A)</strong> · Production V2 remains active at
+    <a href="/">/ (Production V2)</a>
+  </div>
+
+  <div class="container">
+    <header>
+      <div class="brand-row">
+        <span class="brand-mark">D&amp;Co.</span>
+        <h1>Dutton AI Detector <span>3.0</span></h1>
+      </div>
+      <p class="subtitle">Conservative 5-State Statistical Estimator · Track A (Commercially Cleared Calibration)</p>
+      <div class="meta-pills">
+        <span class="pill">Model: <strong id="pillModel">{{ v3_model_id }}</strong></span>
+        <span class="pill">Artifact SHA-256: <strong id="pillSha">{{ v3_sha256_short }}...</strong></span>
+        <span class="pill">Engine Status: <strong id="pillHealth">Checking...</strong></span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">Submit Text for Probabilistic Assessment</span>
+        <div class="preset-bar">
+          <button type="button" class="btn-chip" data-preset="human">Sample: Informal Human</button>
+          <button type="button" class="btn-chip" data-preset="ai">Sample: Polished Essay</button>
+          <button type="button" class="btn-chip" data-preset="short">Sample: Short (&lt;60w)</button>
+          <button type="button" class="btn-chip" data-preset="hindi">Sample: Hindi Script</button>
+        </div>
+      </div>
+
+      <textarea id="inputText" placeholder="Paste English text (recommended: 120+ words for stronger evidence; minimum 10 words, maximum 100,000 characters). Short texts (<60 words) and non-English scripts are treated conservatively and will typically abstain as Inconclusive."></textarea>
+
+      <div class="meter-row">
+        <span id="countReadout">0 words · 0 / 100,000 characters · 0 sentences</span>
+        <span id="evidenceMeter" class="evidence-badge">Enter at least 10 words</span>
+      </div>
+
+      <div class="privacy-box">
+        <strong>Privacy &amp; Processing Disclosure:</strong> Submissions analysed in V3 Staging run in memory using the local Track A statistical model (<code>detector/v3</code>). Your text is not written to disk, is not logged on the server, and is not sent to third-party APIs. Ephemeral memory cache entries use SHA-256 hashes only and expire after 5 minutes.
+      </div>
+
+      <div class="actions">
+        <button id="analyzeBtn" type="button" class="btn-primary">Run V3 Track A Analysis</button>
+        <button id="clearBtn" type="button" class="btn-secondary">Clear</button>
+      </div>
+      <div id="errorBanner" class="error-banner" role="alert"></div>
+    </section>
+
+    <section id="resultPanel" class="card" aria-live="polite">
+      <div class="verdict-top">
+        <div>
+          <span id="stateBadge" class="state-badge state-inconclusive">Inconclusive</span>
+          <h2 id="stateHeadline" style="font-size:1.15rem;font-weight:600;">Assessment Summary</h2>
+          <p id="stateMeaning" style="font-size:0.84rem;color:var(--muted);margin-top:4px;"></p>
+        </div>
+        <div class="prob-readout">
+          <div id="probValue" class="prob-value">—</div>
+          <div id="intervalText" class="prob-caption">Calibrated estimate · Not proof of authorship</div>
+        </div>
+      </div>
+
+      <div class="range-track" title="Calibrated statistical likelihood and uncertainty interval">
+        <div id="rangeInterval" class="range-interval" style="left:25%;width:50%;"></div>
+        <div id="rangePoint" class="range-point" style="left:50%;"></div>
+      </div>
+      <div class="range-scale">
+        <span>0% (Stronger Human Indicators)</span>
+        <span>Uncertain Band (25% – 75%)</span>
+        <span>100% (Stronger AI Indicators)</span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Evidence Quality</div>
+          <div id="mEvidence" class="metric-val">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Submodel Agreement</div>
+          <div id="mAgreement" class="metric-val">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Detected Language</div>
+          <div id="mLanguage" class="metric-val">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Length / Latency</div>
+          <div id="mLatency" class="metric-val">—</div>
+        </div>
+      </div>
+
+      <div class="card-title" style="margin-top:8px;">Why This Outcome Was Returned</div>
+      <ul id="explainList" class="explain-list"></ul>
+
+      <div class="card-title" style="margin-top:12px;">Track A Submodel Breakdown</div>
+      <div id="submodelList" class="submodel-list"></div>
+
+      <div class="warning-banner" id="limitationsBox">
+        <strong>Important Limitations &amp; Responsible Use:</strong>
+        <span id="limitationsText">AI detection results are probabilistic indicators, not definitive proof of authorship. False positives and false negatives are possible—especially on short (&lt;60 words), formal/technical, or non-English writing. Results must not be used as the sole basis for academic, professional, or disciplinary decisions.</span>
+      </div>
+
+      <div class="actions" style="margin-top:14px;">
+        <button id="exportJsonBtn" type="button" class="btn-secondary">Download JSON Report</button>
+        <button id="copySummaryBtn" type="button" class="btn-secondary">Copy Summary</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">Understanding the 5 Possible Outcomes</div>
+      <div class="states-guide">
+        <div>
+          <strong>1. AI indicators detected</strong>
+          Calibrated estimate met or exceeded 75% with consistent model agreement. Still probabilistic—false positives (~6% on locked test) remain possible on formal or formulaic human writing.
+        </div>
+        <div>
+          <strong>2. Human indicators detected</strong>
+          Calibrated estimate fell at or below 25% with supportive evidence. False negatives can still occur with lightly edited or newer LLM outputs.
+        </div>
+        <div>
+          <strong>3. Mixed indicators</strong>
+          Document sections or internal submodels point in conflicting directions—often seen in AI-assisted editing or multi-source drafts.
+        </div>
+        <div>
+          <strong>4. Inconclusive</strong>
+          Evidence is borderline (25%–75%), style lies outside calibration norms, text is short (&lt;60 words), heavy quotation is present, or language is unsupported (e.g., Hindi/Punjabi). Abstention prevents unreliable guesses.
+        </div>
+        <div>
+          <strong>5. Unable to analyse</strong>
+          Input is empty, invalid, or under the 10-word minimum (or local model integrity/availability failed). No guesswork score is returned.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PRESETS = {
+      human: "Honestly I wasn't planning on fixing the bike chain myself today, but the shop down 4th street closed early and I had to ride back before dinner anyway. Dropped two master links in the driveway gravel (classic me!) before finally finding one near the drain. It clicks a bit in 3rd gear now, probably because I didn't oil the derailleur properly, yet at least it got me home without walking three miles.",
+      ai: "Modern organizations increasingly rely on distributed telemetry pipelines to maintain reliable visibility across hybrid cloud environments. By collecting structured metrics from application runtimes, storage layers, and edge gateways, engineering teams can identify latency regressions before they disrupt customer workflows.\n\nIn addition to centralized logging, automated anomaly detection helps operators prioritize high-impact incidents without overwhelming on-call personnel. When alerts are correlated with recent configuration changes and dependency graphs, incident responders can isolate root causes faster and restore normal capacity with minimal downtime.\n\nEstablishing clear service-level objectives alongside routine resilience testing further strengthens operational governance. Teams that document post-incident lessons consistently translate reactive fixes into durable architectural improvements across future software releases.",
+      short: "Just checking whether a very brief thirty-word note produces an overly confident prediction or properly abstains due to insufficient stylometric evidence.",
+      hindi: "आज सुबह से ही मौसम काफी सुहावना रहा है और स्थानीय बाजार में लोगों की भीड़ सामान्य दिनों से अधिक दिखाई दे रही है। नई परियोजना के अंतर्गत कई स्थानीय विद्यालयों में पुस्तकालय की सुविधा बढ़ाने का निर्णय लिया गया है।"
+    };
+
+    const STATE_META = {
+      "AI indicators detected": {
+        cls: "state-ai",
+        headline: "Stronger Statistical Alignment with AI-Generated Patterns",
+        meaning: "The calibrated estimate exceeds 75%, indicating stylometric and syntactic regularity typical of machine-generated prose in validation data. Treat as an indicator only—not proof."
+      },
+      "Human indicators detected": {
+        cls: "state-human",
+        headline: "Stronger Statistical Alignment with Human-Written Patterns",
+        meaning: "The calibrated estimate falls at or below 25%, aligning with natural variation observed in verified human samples. Edited or recent AI drafts may still escape detection."
+      },
+      "Mixed indicators": {
+        cls: "state-mixed",
+        headline: "Conflicting Signals Across Sections or Submodels",
+        meaning: "Different portions of the submission or underlying model families diverge substantially. Common in co-written, AI-edited, or hybrid texts."
+      },
+      "Inconclusive": {
+        cls: "state-inconclusive",
+        headline: "Insufficient Separating Evidence — Deliberate Abstention",
+        meaning: "The estimator intentionally abstained to protect against false positives. This occurs for borderline estimates (25%–75%), short submissions (<60 words), unsupported languages, or out-of-distribution phrasing."
+      },
+      "Unable to analyse": {
+        cls: "state-unable",
+        headline: "Submission Could Not Be Analysed",
+        meaning: "The input did not meet minimum requirements (at least 10 words, valid UTF-8 text within 100,000 characters) or the inference service was unavailable."
+      }
+    };
+
+    const inputEl = document.getElementById("inputText");
+    const countEl = document.getElementById("countReadout");
+    const evidenceEl = document.getElementById("evidenceMeter");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const errorBanner = document.getElementById("errorBanner");
+    const resultPanel = document.getElementById("resultPanel");
+    let lastReport = null;
+
+    function updateCounters() {
+      const val = inputEl.value || "";
+      const chars = val.length;
+      const trimmed = val.trim();
+      const words = trimmed ? trimmed.split(/\s+/).length : 0;
+      const sents = trimmed ? trimmed.split(/[.!?]+/).filter(s => s.trim().length > 2).length : 0;
+      countEl.textContent = `${words.toLocaleString()} words · ${chars.toLocaleString()} / 100,000 characters · ${sents} sentences`;
+      if (chars > 100000) {
+        evidenceEl.textContent = "Over 100,000-char limit";
+        evidenceEl.style.color = "#ff8e79";
+      } else if (words < 10) {
+        evidenceEl.textContent = "Below 10-word minimum (Unable to analyse)";
+        evidenceEl.style.color = "#ccc5b7";
+      } else if (words < 60) {
+        evidenceEl.textContent = "Low Evidence (<60w — High Abstention Likely)";
+        evidenceEl.style.color = "#b4d1ee";
+      } else if (words < 120) {
+        evidenceEl.textContent = "Moderate Evidence (60–119 words)";
+        evidenceEl.style.color = "#f6c968";
+      } else {
+        evidenceEl.textContent = "Higher Statistical Evidence (120+ words)";
+        evidenceEl.style.color = "#8be0a5";
+      }
+    }
+
+    inputEl.addEventListener("input", updateCounters);
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        inputEl.value = PRESETS[btn.dataset.preset] || "";
+        updateCounters();
+      });
+    });
+
+    clearBtn.addEventListener("click", () => {
+      inputEl.value = "";
+      errorBanner.style.display = "none";
+      resultPanel.style.display = "none";
+      lastReport = null;
+      updateCounters();
+    });
+
+    async function checkHealth() {
+      const pill = document.getElementById("pillHealth");
+      try {
+        const res = await fetch("/api/v3/health");
+        const data = await res.json();
+        if (res.ok && data.model_loaded && data.integrity_ok) {
+          pill.textContent = `Ready (${data.load_ms}ms)`;
+          pill.style.color = "#8be0a5";
+        } else {
+          pill.textContent = "Unavailable";
+          pill.style.color = "#ff8e79";
+        }
+      } catch {
+        pill.textContent = "Offline";
+        pill.style.color = "#ff8e79";
+      }
+    }
+
+    analyzeBtn.addEventListener("click", async () => {
+      errorBanner.style.display = "none";
+      const text = inputEl.value;
+      if (!text.trim()) {
+        errorBanner.textContent = "Please enter text before starting analysis.";
+        errorBanner.style.display = "block";
+        return;
+      }
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Analysing...";
+      try {
+        const res = await fetch("/api/v3/analyze/text", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+        if (!res.ok && !data.classification) {
+          throw new Error(data.error || `Request failed (${res.status})`);
+        }
+        if (res.status >= 400 && data.error) {
+          errorBanner.textContent = data.error;
+          errorBanner.style.display = "block";
+        }
+        renderResult(data);
+      } catch (err) {
+        errorBanner.textContent = err.message || "Unexpected network or parsing error.";
+        errorBanner.style.display = "block";
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Run V3 Track A Analysis";
+      }
+    });
+
+    function renderResult(data) {
+      lastReport = data;
+      resultPanel.style.display = "block";
+      const st = data.classification || "Unable to analyse";
+      const meta = STATE_META[st] || STATE_META["Unable to analyse"];
+
+      const badge = document.getElementById("stateBadge");
+      badge.className = `state-badge ${meta.cls}`;
+      badge.textContent = st;
+      document.getElementById("stateHeadline").textContent = meta.headline;
+      document.getElementById("stateMeaning").textContent = meta.meaning;
+
+      const prob = data.calibrated_probability;
+      const interval = data.uncertainty_interval;
+      if (typeof prob === "number") {
+        const pct = (prob * 100).toFixed(1);
+        const lo = interval ? (interval[0] * 100).toFixed(0) : pct;
+        const hi = interval ? (interval[1] * 100).toFixed(0) : pct;
+        document.getElementById("probValue").textContent = `${pct}% AI Indicator`;
+        document.getElementById("intervalText").textContent = `Uncertainty range: ${lo}% – ${hi}% · Probabilistic estimate only`;
+        document.getElementById("rangeInterval").style.left = `${lo}%`;
+        document.getElementById("rangeInterval").style.width = `${Math.max(2, hi - lo)}%`;
+        document.getElementById("rangePoint").style.left = `${Math.min(99, Math.max(0, prob * 100))}%`;
+      } else {
+        document.getElementById("probValue").textContent = "N/A";
+        document.getElementById("intervalText").textContent = data.error || "No numeric estimate produced";
+        document.getElementById("rangeInterval").style.left = "0%";
+        document.getElementById("rangeInterval").style.width = "0%";
+        document.getElementById("rangePoint").style.left = "50%";
+      }
+
+      document.getElementById("mEvidence").textContent = data.evidence_quality || "—";
+      document.getElementById("mAgreement").textContent = data.submodel_agreement || "—";
+      document.getElementById("mLanguage").textContent = data.detected_language || "—";
+      document.getElementById("mLatency").textContent = `${data.word_count ?? 0}w · ${data.latency_ms ?? 0} ms`;
+
+      const expList = document.getElementById("explainList");
+      expList.innerHTML = "";
+      (data.explanation || []).forEach(line => {
+        const li = document.createElement("li");
+        li.textContent = line;
+        expList.appendChild(li);
+      });
+
+      const subList = document.getElementById("submodelList");
+      subList.innerHTML = "";
+      const sm = data.submodels || {};
+      const rows = [
+        ["M1 Syntactic LR", sm.m1_syntactic_lr],
+        ["M2 SiLU MLP", sm.m2_silu_mlp],
+        ["M3 Depth-3 GBDT", sm.m3_gbdt],
+        ["Raw Blend", sm.raw_blend],
+        ["OOD Distance (z)", sm.ood_rms_z]
+      ];
+      rows.forEach(([label, val]) => {
+        if (val === undefined || val === null) return;
+        const div = document.createElement("div");
+        div.className = "submodel-item";
+        div.innerHTML = `<div style="color:var(--muted);font-size:0.72rem;">${label}</div><strong>${label.includes("OOD") ? Number(val).toFixed(2) : (Number(val) * 100).toFixed(1) + "%"}</strong>`;
+        subList.appendChild(div);
+      });
+
+      if (data.limitations_notice) {
+        document.getElementById("limitationsText").textContent = data.limitations_notice;
+      }
+    }
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      if (!lastReport) return;
+      const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `dutton-v3-report-${lastReport.request_id || "export"}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("copySummaryBtn").addEventListener("click", async () => {
+      if (!lastReport) return;
+      const p = typeof lastReport.calibrated_probability === "number"
+        ? `${(lastReport.calibrated_probability * 100).toFixed(1)}%`
+        : "N/A";
+      const summary = [
+        `Dutton AI Detector 3.0 (${lastReport.model_version})`,
+        `Outcome: ${lastReport.classification}`,
+        `Calibrated Estimate: ${p} (Not Proof of Authorship)`,
+        `Evidence Quality: ${lastReport.evidence_quality} | Agreement: ${lastReport.submodel_agreement}`,
+        `Language: ${lastReport.detected_language} | Words: ${lastReport.word_count}`,
+        `Notice: ${lastReport.limitations_notice}`
+      ].join("\n");
+      await navigator.clipboard.writeText(summary);
+      const btn = document.getElementById("copySummaryBtn");
+      btn.textContent = "Copied Summary";
+      setTimeout(() => { btn.textContent = "Copy Summary"; }, 1800);
+    });
+
+    updateCounters();
+    checkHealth();
+  </script>
+</body>
+</html>

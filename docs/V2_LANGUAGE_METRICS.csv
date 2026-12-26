@@ -1,0 +1,4 @@
+language,n_total,n_human,n_ai,human_prob_mean,ai_prob_mean,human_fpr_0_50,human_fpr_0_62,ai_recall_0_50,ai_recall_0_62,human_discrete_ai_flagged,human_discrete_inconclusive,ai_discrete_ai_flagged,ai_discrete_inconclusive,accuracy_0_62,auroc,auprc,ece,brier,sample_note
+en,1865,885,980,0.4707,0.5967,0.4508,0.3684,0.6255,0.552,314,139,511,114,0.5898,0.6044,0.6217,0.2229,0.3058,Sufficient binary sample
+hi,93,73,20,0.327,0.9412,0.3288,0.3151,0.95,0.95,0,73,0,20,0.7419,0.8339,0.4635,0.2547,0.257,Sufficient binary sample
+pa,42,42,0,0.7847,,0.7857,0.7619,,,0,42,0,0,,,,,,Insufficient paired human/AI count (<10 per class)

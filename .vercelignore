@@ -1,0 +1,13 @@
+benchmarks/
+docs/
+tests/
+__pycache__/
+*.pyc
+.env
+add_reverse_search.py
+add_video_reverse.py
+auto_reverse_search.py
+remove_emojis_mobile.py
+update_app.py
+update_index_reverse.py
+update_seo.py

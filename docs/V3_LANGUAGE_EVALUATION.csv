@@ -1,0 +1,4 @@
+language,n_human,n_ai,v2_auroc,v2_human_prob_mean,v2_disc_fpr,trackA_auroc,trackA_human_prob_mean,trackA_disc_fpr,trackA_abst_h,trackB_auroc,trackB_human_prob_mean,trackB_disc_fpr,trackB_abst_h,sample_note
+en,885,980,0.6044,0.4707,0.3548,0.8664,0.2148,0.0678,0.2768,0.8506,0.2131,0.0667,0.2463,Sufficient binary sample
+hi,73,20,0.8339,0.327,0.0,0.5,0.5,0.0,1.0,0.5,0.5,0.0,1.0,Sufficient binary sample
+pa,42,0,,0.7847,0.0,,0.5,0.0,1.0,,0.5,0.0,1.0,Insufficient paired human/AI count (<10 per class)

@@ -1,0 +1,72 @@
+{
+  "locked_test_sha256": "dd3d07997a4f7e7872a084069af374f6675f60b63305d272fe488cff6d6e686e",
+  "model_weights_sha256": "d57243f65663c36b3a78bb63e24fa92d3f41c8526194215c0b2ac65df1c7ff82",
+  "model_version": "dutton-v2-logreg-cal-1.0",
+  "pure_binary_n": 2000,
+  "binary_confusion_0_50": {
+    "tn": 544,
+    "fp": 456,
+    "fn": 368,
+    "tp": 632
+  },
+  "binary_confusion_0_62": {
+    "tn": 619,
+    "fp": 381,
+    "fn": 440,
+    "tp": 560
+  },
+  "pure_5_state_matrix": {
+    "human": {
+      "Inconclusive": 254,
+      "AI indicators detected": 314,
+      "Human indicators detected": 334,
+      "Mixed indicators": 98
+    },
+    "ai": {
+      "AI indicators detected": 511,
+      "Mixed indicators": 76,
+      "Human indicators detected": 279,
+      "Inconclusive": 134
+    }
+  },
+  "english_only_binary_confusion_0_50": {
+    "tn": 486,
+    "fp": 399,
+    "fn": 367,
+    "tp": 613
+  },
+  "english_only_binary_confusion_0_62": {
+    "tn": 559,
+    "fp": 326,
+    "fn": 439,
+    "tp": 541
+  },
+  "english_only_5_state_matrix": {
+    "human": {
+      "Inconclusive": 139,
+      "AI indicators detected": 314,
+      "Human indicators detected": 334,
+      "Mixed indicators": 98
+    },
+    "ai": {
+      "AI indicators detected": 511,
+      "Mixed indicators": 76,
+      "Human indicators detected": 279,
+      "Inconclusive": 114
+    }
+  },
+  "mixed_authorship_5_state": {
+    "human_edited_ai": {
+      "AI indicators detected": 182,
+      "Inconclusive": 21,
+      "Human indicators detected": 32,
+      "Mixed indicators": 15
+    },
+    "ai_assisted_human": {
+      "AI indicators detected": 116,
+      "Human indicators detected": 55,
+      "Inconclusive": 47,
+      "Mixed indicators": 32
+    }
+  }
+}

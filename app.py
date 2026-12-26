@@ -32,12 +32,24 @@ from detector.v2.adapters.local_engine import load_model_artifact
 from detector.v2.cache import SlidingWindowRateLimiter
 from detector.v2.pipeline import DEFAULT_TEXT_PIPELINE
 from detector.v2.reliability import GLOBAL_REGISTRY
+from detector.v3.cache import SlidingWindowRateLimiterV3
+from detector.v3.pipeline import DEFAULT_V3_PIPELINE
+from detector.v3.preprocessing import MAX_TEXT_CHARS as V3_MAX_TEXT_CHARS
+from detector.v3.schemas import (
+    EXPECTED_TRACK_A_SHA256 as V3_ARTIFACT_SHA256,
+    LIMITATIONS_NOTICE_V3,
+    V3_CODE_VERSION,
+    V3_LICENSE_TIER,
+    V3_MODEL_ID,
+    V3_TRACK,
+)
 
 logger = logging.getLogger("dutton.detector")
 
 app = Flask(__name__, template_folder=TEMPLATES_DIR, static_folder=PUBLIC_DIR)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024  # 64 MB upload limit
 _RATE_LIMITER = SlidingWindowRateLimiter(max_requests=60, window_seconds=60)
+_V3_RATE_LIMITER = SlidingWindowRateLimiterV3(max_requests=45, window_seconds=60)
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff", ".heic"}
 AUDIO_EXTS = {".wav", ".mp3", ".ogg", ".flac", ".m4a", ".aac"}
@@ -104,7 +116,13 @@ def _attach_trace_headers(response):
     req_id = getattr(g, "request_id", None)
     if req_id:
         response.headers["X-Request-Id"] = req_id
-    response.headers["X-Detector-Version"] = "2.0"
+    if request.path.startswith("/v3") or request.path.startswith("/api/v3"):
+        response.headers["X-Detector-Version"] = "3.0"
+        response.headers["X-Detector-Model"] = V3_MODEL_ID
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+    else:
+        response.headers["X-Detector-Version"] = "2.0"
     return response
 
 
@@ -143,6 +161,159 @@ def api_providers():
         "providers": GLOBAL_REGISTRY.snapshot(),
         "request_id": getattr(g, "request_id", None),
     })
+
+
+# ── Isolated V3 Staging Routes (Track A: dutton-v3-track_a-1.0) ───────────────
+
+@app.route("/v3", methods=["GET"])
+@app.route("/v3/", methods=["GET"])
+def staging_v3_ui():
+    return render_template(
+        "v3.html",
+        v3_code_version=V3_CODE_VERSION,
+        v3_model_id=V3_MODEL_ID,
+        v3_track=V3_TRACK,
+        v3_license_tier=V3_LICENSE_TIER,
+        v3_sha256_short=V3_ARTIFACT_SHA256[:12],
+    )
+
+
+@app.route("/api/v3/health", methods=["GET"])
+def v3_health_check():
+    health = DEFAULT_V3_PIPELINE.health()
+    health["rate_limiter"] = _V3_RATE_LIMITER.config()
+    health["request_id"] = getattr(g, "request_id", None)
+    status_code = 200 if health.get("model_loaded") and health.get("integrity_ok") else 503
+    return jsonify(health), status_code
+
+
+@app.route("/api/v3/version", methods=["GET"])
+def v3_version_info():
+    health = DEFAULT_V3_PIPELINE.health()
+    return jsonify({
+        "version": "3.0",
+        "code_version": V3_CODE_VERSION,
+        "model_version": V3_MODEL_ID,
+        "track": V3_TRACK,
+        "license_tier": V3_LICENSE_TIER,
+        "artifact_sha256": health.get("artifact_sha256") or V3_ARTIFACT_SHA256,
+        "integrity_ok": health.get("integrity_ok", False),
+        "calibrator_type": health.get("calibrator_type", "isotonic"),
+        "ai_threshold": health.get("ai_threshold", 0.75),
+        "human_threshold": health.get("human_threshold", 0.25),
+        "locked_test_reference": {
+            "n_pure": 2000,
+            "auroc": 0.8453,
+            "discrete_fpr": 0.0600,
+            "discrete_recall": 0.4940,
+        },
+        "isolated_from_v2": True,
+        "request_id": getattr(g, "request_id", None),
+    })
+
+
+@app.route("/api/v3/analyze/text", methods=["POST"])
+def analyze_text_v3_route():
+    req_id = getattr(g, "request_id", None)
+    allowed, retry_after = _V3_RATE_LIMITER.allow(_client_key())
+    if not allowed:
+        resp = jsonify({
+            "version": "3.0",
+            "model_version": V3_MODEL_ID,
+            "classification": "Unable to analyse",
+            "error": "Rate limit exceeded (45 requests/min for V3 endpoint). Please wait briefly before retrying.",
+            "retry_after_seconds": retry_after,
+            "limitations_notice": LIMITATIONS_NOTICE_V3,
+            "request_id": req_id,
+        })
+        resp.status_code = 429
+        resp.headers["Retry-After"] = str(retry_after)
+        return resp
+
+    if request.content_length is not None and request.content_length > 250_000:
+        return jsonify({
+            "version": "3.0",
+            "model_version": V3_MODEL_ID,
+            "classification": "Unable to analyse",
+            "error": "Request payload exceeds 250 KB JSON limit for text analysis.",
+            "limitations_notice": LIMITATIONS_NOTICE_V3,
+            "request_id": req_id,
+        }), 413
+
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        return jsonify({
+            "version": "3.0",
+            "model_version": V3_MODEL_ID,
+            "classification": "Unable to analyse",
+            "error": "Malformed request: expected a JSON object with a 'text' string field.",
+            "limitations_notice": LIMITATIONS_NOTICE_V3,
+            "request_id": req_id,
+        }), 400
+
+    raw_text = data.get("text")
+    if not isinstance(raw_text, str):
+        return jsonify({
+            "version": "3.0",
+            "model_version": V3_MODEL_ID,
+            "classification": "Unable to analyse",
+            "error": "Invalid input: field 'text' must be a string.",
+            "limitations_notice": LIMITATIONS_NOTICE_V3,
+            "request_id": req_id,
+        }), 400
+
+    if not raw_text.strip():
+        return jsonify({
+            "version": "3.0",
+            "model_version": V3_MODEL_ID,
+            "classification": "Unable to analyse",
+            "error": "Empty input: field 'text' must contain non-whitespace characters.",
+            "limitations_notice": LIMITATIONS_NOTICE_V3,
+            "request_id": req_id,
+        }), 400
+
+    if len(raw_text) > V3_MAX_TEXT_CHARS:
+        return jsonify({
+            "version": "3.0",
+            "model_version": V3_MODEL_ID,
+            "classification": "Unable to analyse",
+            "error": f"Input exceeds maximum allowed length of {V3_MAX_TEXT_CHARS:,} characters.",
+            "limitations_notice": LIMITATIONS_NOTICE_V3,
+            "request_id": req_id,
+        }), 413
+
+    raw_cache_flag = data.get("use_cache", True)
+    if not isinstance(raw_cache_flag, bool):
+        return jsonify({
+            "version": "3.0",
+            "model_version": V3_MODEL_ID,
+            "classification": "Unable to analyse",
+            "error": "Invalid input: 'use_cache' must be a boolean if supplied.",
+            "limitations_notice": LIMITATIONS_NOTICE_V3,
+            "request_id": req_id,
+        }), 400
+
+    v3_resp = DEFAULT_V3_PIPELINE.analyze(raw_text=raw_text, use_cache=raw_cache_flag)
+    payload = v3_resp.to_dict()
+    if req_id:
+        payload["request_id"] = req_id
+
+    # Log only aggregate non-PII metrics; never log user text content
+    logger.info(
+        "text_v3 request_id=%s words=%d class=%s cached=%s ms=%d lang_supported=%s",
+        payload["request_id"],
+        v3_resp.word_count,
+        v3_resp.classification,
+        v3_resp.cached,
+        v3_resp.latency_ms,
+        v3_resp.language_supported,
+    )
+
+    if v3_resp.evidence_quality == "Unavailable":
+        status_code = 504 if "timed out" in (v3_resp.error or "").lower() else 503
+        return jsonify(payload), status_code
+
+    return jsonify(payload), 200
 
 
 @app.route("/", defaults={"path": ""})

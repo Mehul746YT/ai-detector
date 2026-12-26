@@ -1,0 +1,11 @@
+category,n_total,n_human,n_ai,human_prob_mean,ai_prob_mean,human_fpr_0_50,human_fpr_0_62,ai_recall_0_50,ai_recall_0_62,accuracy_0_62,f1_0_62,auroc,auprc,ece,brier,human_discrete_ai_flagged,human_discrete_inconclusive,ai_discrete_ai_flagged,ai_discrete_inconclusive,sample_note
+academic,24,12,12,0.4025,0.4869,0.3333,0.0833,0.5833,0.3333,0.625,0.4706,0.6111,0.7277,0.34,0.2851,0,7,4,3,Sufficient binary sample
+article_informative,215,131,84,0.5178,0.7008,0.4809,0.4275,0.7738,0.6667,0.6093,0.5714,0.585,0.4092,0.2299,0.3181,13,69,46,14,Sufficient binary sample
+business,164,118,46,0.5667,0.2992,0.5678,0.4831,0.2391,0.2391,0.439,0.193,0.2776,0.2075,0.5121,0.474,56,19,11,2,Sufficient binary sample
+creative,462,90,372,0.781,0.7935,0.8556,0.7667,0.8656,0.8118,0.6991,0.8129,0.5295,0.8174,0.1657,0.2125,68,9,298,34,Sufficient binary sample
+essay,122,122,0,0.1944,,0.1393,0.0738,,,,,,,,,9,12,0,0,Insufficient paired human/AI count (<10 per class)
+explanatory,214,118,96,0.4663,0.5902,0.4322,0.3475,0.5729,0.5208,0.5935,0.5348,0.6137,0.6097,0.2281,0.3015,39,17,28,31,Sufficient binary sample
+informal,133,69,64,0.6127,0.5605,0.6232,0.5507,0.625,0.4219,0.4361,0.4186,0.4454,0.4586,0.3263,0.3728,37,13,27,18,Sufficient binary sample
+news,191,130,61,0.4636,0.8896,0.5077,0.4077,0.9672,0.9344,0.7016,0.6667,0.8001,0.5156,0.2803,0.2563,38,75,52,1,Sufficient binary sample
+persuasive,44,39,5,0.7293,0.6039,0.8205,0.7949,0.8,0.4,,,,,,,31,2,1,1,Insufficient paired human/AI count (<10 per class)
+technical_scientific,431,171,260,0.315,0.308,0.2105,0.152,0.2654,0.1962,0.4548,0.3027,0.4522,0.608,0.3467,0.408,23,31,44,30,Sufficient binary sample
