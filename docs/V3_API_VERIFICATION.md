@@ -1,36 +1,44 @@
-# Dutton AI Detector 3.0 — Phase 9 Real API Verification Report
+# Dutton AI Detector 3.0 — Phase 9/12 Real API Verification Report
 
-All checks executed against the actual `TextDetectionPipelineV3` inference engine loaded with frozen `v3_track_a.json`—without mocked model predictions—via both Flask test client ([tests/test_v3_suite.py](file:///C:/Users/ASUS/.gemini/antigravity/scratch/ai-detector-py/tests/test_v3_suite.py), `11/11` passing) and a live local Flask HTTP daemon (`http://127.0.0.1:5055`).
+- **Target Revision Tested:** `detector-v3` commit `3c574f1eade53c90a2c8c4855e8b39080ddc5b08` (runtime `7e053866cdd562c50607a4576122f31a448eecf4`)
+- **Model Artifact Verified:** `dutton-v3-track_a-1.0` (`detector/v3/weights/v3_track_a.json`, SHA-256 `6d32f4088afcdd4fc7922e391855a7a5fb0ae9176644437c3c926d19fec51084`)
+- **Vercel Preview Deployment:** ID `8865568893` | URL `https://ai-detector-1lam0x054-mehul-sharmas-projects-fa35c4d3.vercel.app`
 
-## 1. Environment & External Provider Audit
-- Runtime environment credential check: `HF_TOKEN: False`, `SIGHTENGINE_API_USER: False`, `SIGHTENGINE_API_SECRET: False`.
-- Local Track A inference runs with zero external API keys and exhibits zero runtime dependence on external Hugging Face or Sightengine services.
+## 1. Remote Vercel Staging Deployment Check (SSO Status)
+- **GitHub/Vercel Build Verification:** PASS (`8865568893` built `success` on `3c574f1`).
+- **Live Authenticated HTTP Verification on `https://ai-detector-1lam0x054-mehul-sharmas-projects-fa35c4d3.vercel.app`:** **`NOT VERIFIED` due to Vercel SSO Deployment Protection**.
+  - Remote requests returned `HTTP 302 -> https://vercel.com/sso-api?...` and the interactive browser check redirected to `https://vercel.com/login` (`Title: Login – Vercel`). Per Phase 12 security rules, SSO protection was NOT weakened or bypassed, and the user declined interactive sign-in during audit.
+- **Production Untouched Check (`https://aidetector.duttonco.tech`):** **PASS** — `/health` returned `200` (`version: "2.0"`); `/api/v3/health` returned `404`.
 
-## 2. Live HTTP Verification Summary (`POST /api/v3/analyze/text`)
+## 2. Live Local HTTP Staging Verification (`http://127.0.0.1:5055`) & Test Suite
+Executed real unmocked Track A inference via both live Flask HTTP (`127.0.0.1:5055`) and `py -m unittest tests\test_v3_suite.py -v` (`11/11` OK in `0.555s`; V2 regression `tests\test_v2_suite.py` `15/15` OK in `0.287s`).
 
-| Test Case | HTTP Status | Observed Outcome | Calibrated Prob. | Latency | Notes |
-| :--- | ---: | :--- | ---: | ---: | :--- |
-| English Informal Human (`72w`) | `200` | `Human indicators detected` | `0.1327` | `12 ms` | Header `X-Detector-Version: 3.0` |
-| English Multi-Para AI (`110w`) | `200` | `AI indicators detected` | `0.9845` | `17 ms` | Agreement `High` |
-| English Mixed Draft (`>160w`) | `200` | `Mixed indicators` | `0.8358` | `56 ms` | Split-half chunk check triggered |
-| Business Email Human (`52w`) | `200` | `Inconclusive` | `0.3365` | `13 ms` | Conservative low-evidence abstention |
-| Creative Fiction Human (`57w`) | `200` | `Human indicators detected` | `0.1644` | `13 ms` | Clean human protection |
-| Technical Abstract Human (`54w`) | `200` | `Human indicators detected` | `0.1472` | `12 ms` | Avoided technical FP |
-| Short English (`22w`) | `200` | `Inconclusive` | `0.3493` | `13 ms` | Short-text abstention active |
-| Hindi (Devanagari) | `200` | `Inconclusive` | `0.5000` | `1 ms` | Neutral clamp + language gate |
-| Punjabi (Gurmukhi) | `200` | `Inconclusive` | `0.5000` | `1 ms` | Neutral clamp + language gate |
-| Very Short (`5w`) | `200` | `Unable to analyse` | `None` | `0 ms` | Below `10`-word minimum |
-| Empty / Whitespace (`"   "`) | `400` | `Unable to analyse` | — | — | Structured JSON error |
-| Malformed JSON (`"{bad-json"`) | `400` | `Unable to analyse` | — | — | Structured JSON error |
-| Oversized (`100,005` chars) | `413` | `Unable to analyse` | — | — | Enforces `100,000`-char limit |
+| Test Case | HTTP Status | Observed Classification | Calibrated Prob. | Measured Latency |
+| :--- | ---: | :--- | ---: | ---: |
+| English Informal Human (`72w`) | `200` | `Human indicators detected` | `0.1327` | `12 ms` |
+| English Multi-Para AI (`110w`) | `200` | `AI indicators detected` | `0.9845` | `17 ms` |
+| English Mixed Draft (`>160w`) | `200` | `Mixed indicators` | `0.8358` | `56 ms` |
+| Business Email Human (`52w`) | `200` | `Inconclusive` | `0.3365` | `13 ms` |
+| Creative Fiction Human (`57w`) | `200` | `Human indicators detected` | `0.1644` | `13 ms` |
+| Technical Abstract Human (`54w`) | `200` | `Human indicators detected` | `0.1472` | `12 ms` |
+| Short English (`22w`) | `200` | `Inconclusive` | `0.3493` | `13 ms` |
+| Hindi (Devanagari) | `200` | `Inconclusive` | `0.5000` | `1 ms` |
+| Punjabi (Gurmukhi) | `200` | `Inconclusive` | `0.5000` | `1 ms` |
+| Very Short (`5w`) | `200` | `Unable to analyse` | `None` | `0 ms` |
+| Empty / Malformed JSON | `400` | `Unable to analyse` | — | — |
+| Oversized (`100,005` chars) | `413` | `Unable to analyse` | — | — |
 
-## 3. Concurrency, Timeout, Cold Reload & Cross-Contamination Verification
-- **Concurrent HTTP Requests (`12` parallel requests across `8` threads):** Completed in `179.1 ms`, returning `12/12` HTTP `200` responses with valid `dutton-v3-track_a-1.0` payloads and thread-safe cache hits.
-- **Timeout Guard Verification:** Configuring `inference_timeout_sec=1e-7` aborted inference without hanging worker threads and returned `Unable to analyse` (`evidence_quality: Unavailable`, `HTTP 504` at route layer), never a human classification.
-- **Cold Reload:** `clear_v3_artifact_cache()` followed by `load_v3_artifact(force_reload=True)` succeeded in `4 ms`.
-- **V2/V3 Isolation Verified Live & Production Untouched:**
-  - Live Production (`https://aidetector.duttonco.tech/health`): `HTTP 200` (`version: "2.0"`), `https://aidetector.duttonco.tech/api/v3/health`: `HTTP 404` (production untouched).
-  - Staging `/health`: `HTTP 200` (`version: "2.0"`), Staging `/api/v3/health`: `HTTP 200` (`model_version: "dutton-v3-track_a-1.0"`, `integrity_ok: true`).
+## 3. Measured Performance Benchmarks (Phase 12 Section 4)
+Measured directly on local Python process without mocking:
+- **Cold-start artifact load:** `19.48 ms` | **Cold first `264w` `analyze()`:** `211.39 ms`
+- **Warm uncached latency:**
+  - `short_30w` (`15w`, `114c`): `mean = 10.85 ms`, `p50 = 10.73 ms`, `p95 = 13.51 ms`
+  - `medium_150w` (`150w`, `1329c`): `mean = 14.56 ms`, `p50 = 13.94 ms`, `p95 = 15.63 ms`
+  - `long_600w` (`608w`, `5129c`): `mean = 67.62 ms`, `p50 = 64.92 ms`, `p95 = 78.03 ms`
+  - `max_99990c` (`19,998w`, `99,990c`): `mean = 877.56 ms`, `p50 = 875.05 ms`, `p95 = 890.25 ms` (`max = 938.94 ms`)
+- **Warm cache hit (`150w`):** `mean = 1.243 ms`, `p95 = 1.719 ms`
+- **Concurrent uncached load (`32` POSTs, `8` workers):** `807.7 ms` total (`39.6 req/s`), `p50 = 179.83 ms`, `p95 = 301.58 ms`, `0` errors (`statuses = {200}`).
 
-## 4. Known Observation During Test Authorship
-- A synthetic 64-word string cramming 10 template buzzwords into 4 sentences triggered Track A's OOD guard (`ood_rms_z = 5.942`), yielding `Inconclusive (0.689)`. Natural multi-paragraph AI outputs remain well inside distribution (`ood_rms_z = 1.921`).
+## 4. Known Limitations & Outstanding Defects
+- External provider tokens (`HF_TOKEN`, `SIGHTENGINE_*`) are unset locally (`False`); Track A operates purely locally.
+- Remote Vercel Preview cold/warm timing and live Vercel lambda execution remain **`NOT VERIFIED`** due to SSO.
