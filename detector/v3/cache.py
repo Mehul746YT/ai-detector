@@ -4,6 +4,7 @@ Strictly avoids storing raw submitted text in cache keys, memory inspection, or 
 """
 
 import hashlib
+import os
 import threading
 import time
 from collections import OrderedDict, deque
@@ -98,8 +99,14 @@ class SlidingWindowRateLimiterV3:
                     del self._buckets[k]
             return True, 0
 
-    def config(self) -> dict[str, int]:
+    def config(self) -> dict[str, Any]:
+        shared_configured = bool(
+            (os.environ.get("UPSTASH_REDIS_REST_URL") and os.environ.get("UPSTASH_REDIS_REST_TOKEN"))
+            or (os.environ.get("KV_REST_API_URL") and os.environ.get("KV_REST_API_TOKEN"))
+        )
         return {
             "max_requests": self._max_requests,
             "window_seconds": self._window_seconds,
+            "scope": "in_memory_per_instance",
+            "shared_store_configured": shared_configured,
         }

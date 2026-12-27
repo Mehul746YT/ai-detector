@@ -18,8 +18,10 @@ import logging
 import os
 import sys
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -110,25 +112,67 @@ class TestV3IsolationAndIntegrity(unittest.TestCase):
         self.assertTrue(meta["loaded"])
         self.assertGreaterEqual(meta["load_ms"], 1)
 
-        # Missing weights file -> Unable to analyse (never Human!)
-        p_missing = TextDetectionPipelineV3(weights_path="/nonexistent/v3_missing.json")
+        # Missing weights file -> Unable to analyse (never Human!), no OS path leaked
+        secret_path = "/secret/internal/deploy/v3_missing.json"
+        p_missing = TextDetectionPipelineV3(weights_path=secret_path)
         r_missing = p_missing.analyze(HUMAN_INFORMAL)
         self.assertEqual(r_missing.classification, "Unable to analyse")
         self.assertIsNone(r_missing.calibrated_probability)
         self.assertEqual(r_missing.evidence_quality, "Unavailable")
+        self.assertNotIn("secret", json.dumps(r_missing.to_dict()).lower())
+        self.assertNotIn("secret", json.dumps(p_missing.health()).lower())
 
-        # Tampered checksum mismatch -> rejected cleanly
+        # Tampered checksum mismatch -> rejected cleanly, and verify_checksum bypass cannot exist
+        with self.assertRaises(TypeError):
+            load_v3_artifact(verify_checksum=False)
+        with self.assertRaises(TypeError):
+            TextDetectionPipelineV3(verify_checksum=False)
+
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
             json.dump({"version": "tampered"}, tmp)
             tmp_path = tmp.name
         try:
-            p_bad = TextDetectionPipelineV3(weights_path=tmp_path, verify_checksum=True)
+            p_bad = TextDetectionPipelineV3(weights_path=tmp_path)
             r_bad = p_bad.analyze(HUMAN_INFORMAL)
             self.assertEqual(r_bad.classification, "Unable to analyse")
             self.assertIsNone(r_bad.calibrated_probability)
             self.assertIn("integrity", (r_bad.error or "").lower())
+            self.assertNotIn(os.path.basename(tmp_path), json.dumps(p_bad.health()))
         finally:
             os.remove(tmp_path)
+
+    def test_filesystem_io_error_and_corrupted_json_sanitized_in_health_and_api(self):
+        client = flask_module.app.test_client()
+        clear_v3_artifact_cache()
+        try:
+            # 1. Simulate PermissionError carrying sensitive OS path inside exception message
+            with patch(
+                "detector.v3.model_loader._sha256_file",
+                side_effect=PermissionError(r"C:\private\server\secrets\v3_track_a.json"),
+            ):
+                h_io = client.get("/api/v3/health")
+                self.assertEqual(h_io.status_code, 503)
+                body = h_io.get_data(as_text=True)
+                self.assertNotIn("private", body)
+                self.assertNotIn("C:\\", body)
+                self.assertIn("unreadable", body.lower())
+
+                r_io = client.post("/api/v3/analyze/text", json={"text": HUMAN_INFORMAL, "use_cache": False})
+                self.assertEqual(r_io.status_code, 503)
+                self.assertEqual(r_io.get_json()["classification"], "Unable to analyse")
+                self.assertNotIn("private", r_io.get_data(as_text=True))
+
+            # 2. Simulate corrupted JSON when SHA check passes
+            clear_v3_artifact_cache()
+            with patch("detector.v3.model_loader._sha256_file", return_value=EXPECTED_TRACK_A_SHA256), \
+                 patch("detector.v3.model_loader.json.load", side_effect=json.JSONDecodeError("bad json", r"/var/task/detector/v3/weights/v3_track_a.json", 0)):
+                h_corrupt = client.get("/api/v3/health")
+                self.assertEqual(h_corrupt.status_code, 503)
+                cbody = h_corrupt.get_data(as_text=True)
+                self.assertNotIn("/var/task", cbody)
+                self.assertIn("corrupted", cbody.lower())
+        finally:
+            clear_v3_artifact_cache()
 
 
 class TestV3RealApiAndFiveStates(unittest.TestCase):
@@ -232,13 +276,25 @@ class TestV3SecurityAndReliability(unittest.TestCase):
     def test_rate_limiting_enforced_429(self):
         flask_module._V3_RATE_LIMITER = SlidingWindowRateLimiterV3(max_requests=3, window_seconds=60)
         try:
-            for _ in range(3):
-                ok = self.client.post("/api/v3/analyze/text", json={"text": HUMAN_INFORMAL})
+            # Spoofing X-Forwarded-For must NOT bypass Vercel trusted X-Vercel-Forwarded-For
+            for spoof in ("10.0.0.1", "10.0.0.2", "10.0.0.3"):
+                ok = self.client.post(
+                    "/api/v3/analyze/text",
+                    json={"text": HUMAN_INFORMAL},
+                    headers={"X-Vercel-Forwarded-For": "203.0.113.9", "X-Forwarded-For": spoof},
+                )
                 self.assertEqual(ok.status_code, 200)
-            blocked = self.client.post("/api/v3/analyze/text", json={"text": HUMAN_INFORMAL})
+            blocked = self.client.post(
+                "/api/v3/analyze/text",
+                json={"text": HUMAN_INFORMAL},
+                headers={"X-Vercel-Forwarded-For": "203.0.113.9", "X-Forwarded-For": "10.0.0.4"},
+            )
             self.assertEqual(blocked.status_code, 429)
             self.assertTrue(int(blocked.headers.get("Retry-After", "0")) >= 1)
             self.assertEqual(blocked.get_json()["classification"], "Unable to analyse")
+            health = self.client.get("/api/v3/health").get_json()
+            self.assertEqual(health["rate_limiter"]["scope"], "in_memory_per_instance")
+            self.assertFalse(health["rate_limiter"]["shared_store_configured"])
         finally:
             flask_module._V3_RATE_LIMITER = SlidingWindowRateLimiterV3(max_requests=45, window_seconds=60)
 
@@ -276,9 +332,10 @@ class TestV3SecurityAndReliability(unittest.TestCase):
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.get_json()["model_version"], V3_MODEL_ID)
 
-        # Timeout guard with ultra-tight budget forces timeout path cleanly
-        p_slow = TextDetectionPipelineV3(inference_timeout_sec=1e-7)
-        r_to = p_slow.analyze(AI_FORMAL, use_cache=False)
+        # Timeout guard forces timeout path cleanly without blocking on worker shutdown
+        p_slow = TextDetectionPipelineV3(inference_timeout_sec=0.01)
+        with patch("detector.v3.pipeline.evaluate_v3_document", side_effect=lambda *a, **k: time.sleep(0.08)):
+            r_to = p_slow.analyze(AI_FORMAL, use_cache=False)
         self.assertEqual(r_to.classification, "Unable to analyse")
         self.assertEqual(r_to.evidence_quality, "Unavailable")
         self.assertIn("timed out", (r_to.error or "").lower())

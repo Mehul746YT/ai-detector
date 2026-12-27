@@ -212,10 +212,17 @@ def v3_version_info():
     })
 
 
+def _v3_client_key() -> str:
+    vercel_fwd = request.headers.get("X-Vercel-Forwarded-For", "").split(",")[0].strip()
+    real_ip = request.headers.get("X-Real-Ip", "").strip()
+    fwd = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return vercel_fwd or real_ip or fwd or request.remote_addr or "unknown"
+
+
 @app.route("/api/v3/analyze/text", methods=["POST"])
 def analyze_text_v3_route():
     req_id = getattr(g, "request_id", None)
-    allowed, retry_after = _V3_RATE_LIMITER.allow(_client_key())
+    allowed, retry_after = _V3_RATE_LIMITER.allow(_v3_client_key())
     if not allowed:
         resp = jsonify({
             "version": "3.0",

@@ -31,27 +31,24 @@ class TextDetectionPipelineV3:
         weights_path: Optional[str] = None,
         cache: Optional[SafeV3TTLCache] = None,
         inference_timeout_sec: float = 5.0,
-        verify_checksum: bool = True,
     ):
         self.weights_path = weights_path
         self.cache = cache if cache is not None else GLOBAL_V3_CACHE
         self.inference_timeout_sec = inference_timeout_sec
-        self.verify_checksum = verify_checksum
 
     def health(self) -> dict:
-        artifact, meta = load_v3_artifact(
-            path=self.weights_path,
-            verify_checksum=self.verify_checksum,
-        )
+        artifact, meta = load_v3_artifact(path=self.weights_path)
         return {
             "status": "ok" if artifact is not None else "unavailable",
             "version": "3.0",
             "code_version": V3_CODE_VERSION,
             "model_version": meta.get("model_version", V3_MODEL_ID),
             "track": V3_TRACK,
+            "artifact_id": meta.get("artifact_id", "v3_track_a"),
             "artifact_sha256": meta.get("artifact_sha256"),
             "expected_sha256": EXPECTED_TRACK_A_SHA256,
             "integrity_ok": bool(meta.get("integrity_ok")),
+            "checksum_enforced": bool(meta.get("checksum_enforced", True)),
             "model_loaded": artifact is not None,
             "load_ms": meta.get("load_ms", 0),
             "calibrator_type": meta.get("calibrator_type"),
@@ -92,10 +89,7 @@ class TextDetectionPipelineV3:
                 error=q.rejection_reason,
             )
 
-        artifact, meta = load_v3_artifact(
-            path=self.weights_path,
-            verify_checksum=self.verify_checksum,
-        )
+        artifact, meta = load_v3_artifact(path=self.weights_path)
         if artifact is None:
             elapsed = int((time.monotonic() - t0) * 1000)
             err = meta.get("error") or "V3 Track A model weights unavailable."
